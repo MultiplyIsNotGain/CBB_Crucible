@@ -1,0 +1,3233 @@
+set cut_paste_input [stack 0]
+version 14.0 v5
+push $cut_paste_input
+Group {
+ name CBB_Crucible1
+ tile_color 0x1f8a8cff
+ label "\[value tcView]"
+ selected true
+ addUserKnob {20 tcTab l "Crucible"}
+ addUserKnob {22 tcScan l "Open QC panel" t "Scan the shot and list what passed and what failed." T "try:\n    import cbb_crucible\nexcept ImportError:\n    nuke.message(\"The QC panel needs the CBB_Crucible folder in your .nuke folder. See the README.\")\nelse:\n    cbb_crucible.open_panel(nuke.thisNode())\n" +STARTLINE}
+ addUserKnob {4 tcView l "View" t "Which check to look at.\n\nComp: untouched.\nGrain: boosted up. Red tint is noisier than the reference, blue tint is cleaner.\nClamped: flat, clamped areas in red, at any brightness. Yellow means the reference is much brighter there. NaN and inf pixels in magenta.\nDarks: gamma up, with negative pixels and clipped shadows marked.\nBrights: exposed down, with very bright pixels marked.\nSaturation: pushed up.\nDifference: comp minus reference.\nFormat: resolution and bounding box." M {Comp Grain Clamped Darks Brights Saturation Difference Format}}
+ tcView Comp
+ addUserKnob {4 tcRef l "Compare to" t "Lineup: did we damage the plate?\nLast approved: did this version change only what it was meant to?" M {Lineup "Last approved"}}
+ tcRef Lineup
+ addUserKnob {7 tcWipe l "Wipe" t "Reference on the left, comp on the right. 0 is all comp. Not used by Difference or Format." R 0 1}
+ tcWipe 0
+ addUserKnob {6 tcShowRef l "Show reference" t "Flip to the full reference without moving the wipe." -STARTLINE}
+ tcShowRef false
+ addUserKnob {6 tcNew l "New problems only" t "Hides anything that is also in the reference, so negatives, clipping or hot highlights that came with the plate are not reported. Applies to the comp side only. Does nothing if the reference is not connected." +STARTLINE}
+ tcNew true
+ addUserKnob {6 tcOverlay l "Mark problem pixels" t "Grain: red is noisier than the reference, blue is cleaner.\nDarks: cyan is negative beyond normal noise, orange is shadows clipped to exactly 0.\nBrights: green, yellow and red are the levels in the Brights group.\n\nThe Clamped view always shows its marks." -STARTLINE}
+ tcOverlay true
+ addUserKnob {26 grpGrainLine l "" +STARTLINE}
+ addUserKnob {20 grpGrain l "Grain" n 1}
+ grpGrain 0
+ addUserKnob {7 tcGrainAmount l "Amount" t "How much the grain is multiplied." R 1 100}
+ tcGrainAmount 30
+ addUserKnob {6 tcGrainOnly l "Grain only" t "Show the grain on flat grey instead of over the picture." -STARTLINE}
+ tcGrainOnly false
+ addUserKnob {7 tcGrainSize l "Detail" t "Detail smaller than this counts as grain." R 0 10}
+ tcGrainSize 3
+ addUserKnob {7 tcGrainTol l "Tolerance" t "How many times stronger or weaker the grain can be before it is tinted." R 1.1 3}
+ tcGrainTol 1.5
+ addUserKnob {20 grpGrainEnd l endGroup n -1}
+ addUserKnob {26 grpClampLine l "" +STARTLINE}
+ addUserKnob {20 grpClamp l "Clamping" n 1}
+ grpClamp 0
+ addUserKnob {7 tcClampMin l "Ignore below" t "Only used with no reference, on the reference side, or with New problems only off. Flat areas darker than this are then ignored. With a reference, flat areas are caught at any brightness." R 0 2}
+ tcClampMin 0.5
+ addUserKnob {7 tcLost l "Lost highlights below" t "Yellow in the Clamped view: a highlight that has dropped below this fraction of the reference. Covering a bright area with something darker on purpose will also show up." R 0.1 1}
+ tcLost 0.7
+ addUserKnob {20 grpClampEnd l endGroup n -1}
+ addUserKnob {26 grpDarksLine l "" +STARTLINE}
+ addUserKnob {20 grpDarks l "Darks" n 1}
+ grpDarks 0
+ addUserKnob {7 tcDarksGamma l "Amount" t "Lift the darks to see whether added elements sit with the plate blacks." R 1 6}
+ tcDarksGamma 1.85
+ addUserKnob {7 tcNegFloor l "Noise can reach" t "How far below 0 normal camera noise may go. Anything deeper is marked, unless the reference is that deep in the same place. ALEXA LogC3 at EI 800 bottoms out at about -0.0173." R 0 0.1}
+ tcNegFloor 0.018
+ addUserKnob {20 grpDarksEnd l endGroup n -1}
+ addUserKnob {26 grpBrightsLine l "" +STARTLINE}
+ addUserKnob {20 grpBrights l "Brights" n 1}
+ grpBrights 0
+ addUserKnob {7 tcBrightsStops l "Exposure" t "In stops. Look for highlights that roll off or flatten sooner than the plate." R -10 0}
+ tcBrightsStops -2
+ addUserKnob {7 tcBand1 l "Green from" R 0 100}
+ tcBand1 15
+ addUserKnob {7 tcBand2 l "Yellow from" R 0 100}
+ tcBand2 25
+ addUserKnob {7 tcBand3 l "Red from" R 0 100}
+ tcBand3 50
+ addUserKnob {20 grpBrightsEnd l endGroup n -1}
+ addUserKnob {26 grpSatLine l "" +STARTLINE}
+ addUserKnob {20 grpSat l "Saturation" n 1}
+ grpSat 0
+ addUserKnob {7 tcSat l "Amount" t "Added elements should rise and fall with the plate. Wipe against it to check." R 1 6}
+ tcSat 6
+ addUserKnob {20 grpSatEnd l endGroup n -1}
+ addUserKnob {26 grpDiffLine l "" +STARTLINE}
+ addUserKnob {20 grpDiff l "Difference" n 1}
+ grpDiff 0
+ addUserKnob {7 tcDiffGain l "Gain" t "Multiplies the difference so small changes are visible." R 1 200}
+ tcDiffGain 20
+ addUserKnob {6 tcDiffMatte l "Changed pixels only" t "White wherever the comp differs from the reference by more than the threshold." -STARTLINE}
+ tcDiffMatte false
+ addUserKnob {7 tcDiffThresh l "Threshold" t "Changes smaller than this are ignored by Changed pixels only." R 0 0.05}
+ tcDiffThresh 0.001
+ addUserKnob {20 grpDiffEnd l endGroup n -1}
+ addUserKnob {26 grpUtilLine l "" +STARTLINE}
+ addUserKnob {20 grpUtil l "Utilities" n 1}
+ grpUtil 0
+ addUserKnob {7 tcTolerance l "Match distance" t "New problems only: how many pixels away a matching problem in the reference can be. Raise it if regrained plate still shows speckle." R 0 20}
+ tcTolerance 3
+ addUserKnob {7 tcBBoxAllow l "Allowed bbox overscan" t "Pixels the bounding box may extend past the format before it is flagged." R 0 500}
+ tcBBoxAllow 0
+ addUserKnob {6 tcFarm l "Pass comp through on farm renders" t "If this node is left in the pipe, farm and command-line renders get the untouched comp. Renders from the Nuke window still show the selected view." +STARTLINE}
+ tcFarm true
+ addUserKnob {20 grpUtilEnd l endGroup n -1}
+ addUserKnob {26 tcDiv2 l "" +STARTLINE}
+ addUserKnob {26 tcCredit l "" +STARTLINE T "<b>CBB</b> Crucible v1.4.2   Mark Gordon"}
+}
+ BackdropNode {
+  inputs 0
+  name Backdrop1
+  tile_color 0x4a4a4aff
+  label "INPUTS"
+  note_font "Verdana Bold"
+  note_font_size 24
+  xpos 0
+  ypos 0
+  bdwidth 680
+  bdheight 362
+ }
+ BackdropNode {
+  inputs 0
+  name Backdrop2
+  tile_color 0x34495eff
+  label "1  FIND PROBLEM PIXELS: comp"
+  note_font "Verdana Bold"
+  note_font_size 24
+  xpos 750
+  ypos 406
+  bdwidth 1050
+  bdheight 362
+ }
+ BackdropNode {
+  inputs 0
+  name Backdrop3
+  tile_color 0x5a5638ff
+  label "1  FIND PROBLEM PIXELS: reference"
+  note_font "Verdana Bold"
+  note_font_size 24
+  xpos 1870
+  ypos 406
+  bdwidth 1050
+  bdheight 362
+ }
+ BackdropNode {
+  inputs 0
+  name Backdrop4
+  tile_color 0x5a5638ff
+  label "2  WHAT THE REFERENCE ALREADY HAS NEARBY"
+  note_font "Verdana Bold"
+  note_font_size 24
+  xpos 2990
+  ypos 406
+  bdwidth 1346
+  bdheight 298
+ }
+ BackdropNode {
+  inputs 0
+  name Backdrop5
+  tile_color 0x34495eff
+  label "3  KEEP ONLY NEW PROBLEMS"
+  note_font "Verdana Bold"
+  note_font_size 24
+  xpos 4406
+  ypos 406
+  bdwidth 1605
+  bdheight 490
+ }
+ BackdropNode {
+  inputs 0
+  name Backdrop6
+  tile_color 0x34495eff
+  label "3  NEGATIVES: NOISE, OR PUSHED THERE?"
+  note_font "Verdana Bold"
+  note_font_size 24
+  xpos 6081
+  ypos 406
+  bdwidth 995
+  bdheight 426
+ }
+ BackdropNode {
+  inputs 0
+  name Backdrop7
+  tile_color 0x34495eff
+  label "4  LOST HIGHLIGHTS"
+  note_font "Verdana Bold"
+  note_font_size 24
+  xpos 7146
+  ypos 406
+  bdwidth 440
+  bdheight 298
+ }
+ BackdropNode {
+  inputs 0
+  name Backdrop8
+  tile_color 0x34495eff
+  label "5  COMPARE GRAIN STRENGTH"
+  note_font "Verdana Bold"
+  note_font_size 24
+  xpos 7656
+  ypos 406
+  bdwidth 810
+  bdheight 682
+ }
+ BackdropNode {
+  inputs 0
+  name Backdrop9
+  tile_color 0x34495eff
+  label "6  VIEWS: comp"
+  note_font "Verdana Bold"
+  note_font_size 24
+  xpos 8536
+  ypos 406
+  bdwidth 2290
+  bdheight 554
+ }
+ BackdropNode {
+  inputs 0
+  name Backdrop10
+  tile_color 0x5a5638ff
+  label "6  VIEWS: reference"
+  note_font "Verdana Bold"
+  note_font_size 24
+  xpos 10896
+  ypos 406
+  bdwidth 1920
+  bdheight 490
+ }
+ BackdropNode {
+  inputs 0
+  name Backdrop11
+  tile_color 0x4a4a4aff
+  label "7  WIPE, DIFFERENCE, FORMAT AND OUTPUT"
+  note_font "Verdana Bold"
+  note_font_size 24
+  xpos 12886
+  ypos 406
+  bdwidth 2031
+  bdheight 618
+ }
+ BackdropNode {
+  inputs 0
+  name Backdrop12
+  tile_color 0x3d4f3dff
+  label "8  NUMBERS FOR THE QC PANEL"
+  note_font "Verdana Bold"
+  note_font_size 24
+  xpos 14987
+  ypos 406
+  bdwidth 2216
+  bdheight 554
+ }
+ BackdropNode {
+  inputs 0
+  name Backdrop13
+  tile_color 0x3d4f3dff
+  label "9  NEGATIVES BY BRIGHTNESS, FOR THE QC PANEL"
+  note_font "Verdana Bold"
+  note_font_size 24
+  xpos 17273
+  ypos 406
+  bdwidth 2197
+  bdheight 362
+ }
+ Input {
+  inputs 0
+  name comp
+  xpos 465
+  ypos 90
+ }
+set Ncomp [stack 0]
+push $Ncomp
+ NoOp {
+  name C_In
+  xpos 465
+  ypos 154
+ }
+set NC_In [stack 0]
+push $NC_In
+ Dot {
+  label "  COMP"
+  note_font_size 14
+  hide_input true
+  name From_C_In_106
+  xpos 14495
+  ypos 499
+ }
+set NFrom_C_In_106 [stack 0]
+push $NFrom_C_In_106
+ NoOp {
+  name CompSize
+  xpos 14461
+  ypos 560
+  addUserKnob {20 User}
+  addUserKnob {7 cw}
+  cw {{"input.width"}}
+  addUserKnob {7 ch}
+  ch {{"input.height"}}
+  addUserKnob {7 bx}
+  bx {{"input.bbox.x"}}
+  addUserKnob {7 by}
+  by {{"input.bbox.y"}}
+  addUserKnob {7 br}
+  br {{"input.bbox.r"}}
+  addUserKnob {7 bt}
+  bt {{"input.bbox.t"}}
+  addUserKnob {7 over}
+  over {{"max(0, max(max(-input.bbox.x, input.bbox.r - input.width), max(-input.bbox.y, input.bbox.t - input.height)))"}}
+  addUserKnob {7 hasRef}
+  hasRef {{"parent.tcRef == 0 ? \[exists parent.input1] : \[exists parent.input2]"}}
+ }
+set NCompSize [stack 0]
+ Input {
+  inputs 0
+  number 1
+  name lineup
+  xpos 225
+  ypos 90
+ }
+set Nlineup [stack 0]
+ Input {
+  inputs 0
+  number 2
+  name approved
+  xpos 40
+  ypos 90
+ }
+set Napproved [stack 0]
+push $Napproved
+ Dot {
+  name Dot1
+  xpos 74
+  ypos 157
+ }
+set NDot1 [stack 0]
+push $NDot1
+push $Nlineup
+ Switch {
+  inputs 2
+  which {{"parent.tcRef"}}
+  name RefSelect
+  xpos 225
+  ypos 154
+ }
+set NRefSelect [stack 0]
+push $NRefSelect
+ NoOp {
+  name R_In
+  xpos 225
+  ypos 218
+ }
+set NR_In [stack 0]
+push $NR_In
+ Dot {
+  label "  REFERENCE"
+  note_font_size 14
+  hide_input true
+  name From_R_In_107
+  xpos 14736
+  ypos 499
+ }
+set NFrom_R_In_107 [stack 0]
+push $NFrom_R_In_107
+ NoOp {
+  name RefSize
+  xpos 14702
+  ypos 560
+  addUserKnob {20 User}
+  addUserKnob {7 rw}
+  rw {{"input.width"}}
+  addUserKnob {7 rh}
+  rh {{"input.height"}}
+  addUserKnob {7 bx}
+  bx {{"input.bbox.x"}}
+  addUserKnob {7 by}
+  by {{"input.bbox.y"}}
+  addUserKnob {7 br}
+  br {{"input.bbox.r"}}
+  addUserKnob {7 bt}
+  bt {{"input.bbox.t"}}
+ }
+set NRefSize [stack 0]
+push $NR_In
+ Expression {
+  expr0 "isnan(r) || isinf(r) ? 0 : r"
+  expr1 "isnan(g) || isinf(g) ? 0 : g"
+  expr2 "isnan(b) || isinf(b) ? 0 : b"
+  name R_Clean
+  xpos 225
+  ypos 282
+ }
+set NR_Clean [stack 0]
+push $NC_In
+ Expression {
+  expr0 "isnan(r) || isinf(r) ? 0 : r"
+  expr1 "isnan(g) || isinf(g) ? 0 : g"
+  expr2 "isnan(b) || isinf(b) ? 0 : b"
+  name C_Clean
+  xpos 465
+  ypos 218
+ }
+set NC_Clean [stack 0]
+push $NC_Clean
+ Dot {
+  tile_color 0x3a7fd5ff
+  name Trunk_C1
+  xpos 1009
+  ypos 221
+ }
+set NTrunk_C1 [stack 0]
+push $NTrunk_C1
+ Dot {
+  tile_color 0x3a7fd5ff
+  name Trunk_C2
+  xpos 1194
+  ypos 221
+ }
+set NTrunk_C2 [stack 0]
+push $NTrunk_C2
+ Dot {
+  label "  comp, clean"
+  note_font_size 14
+  tile_color 0x3a7fd5ff
+  name From_C_Clean_2
+  xpos 1194
+  ypos 499
+ }
+set NFrom_C_Clean_2 [stack 0]
+push $NFrom_C_Clean_2
+ Dilate {
+  channels rgb
+  size -1
+  name C_Min
+  xpos 1160
+  ypos 560
+ }
+set NC_Min [stack 0]
+push $NTrunk_C1
+ Dot {
+  label "  comp, clean"
+  note_font_size 14
+  tile_color 0x3a7fd5ff
+  name From_C_Clean_3
+  xpos 1009
+  ypos 499
+ }
+set NFrom_C_Clean_3 [stack 0]
+push $NFrom_C_Clean_3
+ Dilate {
+  channels rgb
+  size 1
+  name C_Max
+  xpos 975
+  ypos 560
+ }
+set NC_Max [stack 0]
+push $NC_Max
+ Dot {
+  name Dot4
+  xpos 1009
+  ypos 627
+ }
+set NDot4 [stack 0]
+push $NDot4
+push $NC_Min
+ MergeExpression {
+  inputs 2
+  temp_name0 cmin
+  temp_expr0 "parent.tcClampMin"
+  expr0 "(Ar == Br && Br >= cmin) || (Ag == Bg && Bg >= cmin) || (Ab == Bb && Bb >= cmin)"
+  expr1 "(Ar == 0 && Br == 0) || (Ag == 0 && Bg == 0) || (Ab == 0 && Bb == 0)"
+  expr2 "0"
+  expr3 "0"
+  channel3 alpha
+  name C_Flat
+  xpos 1160
+  ypos 624
+ }
+set NC_Flat [stack 0]
+push $NC_In
+ Dot {
+  label "  COMP"
+  note_font_size 14
+  hide_input true
+  name From_C_In_5
+  xpos 824
+  ypos 563
+ }
+set NFrom_C_In_5 [stack 0]
+push $NFrom_C_In_5
+ Expression {
+  expr0 "0"
+  expr1 "0"
+  expr2 "r < 0 || g < 0 || b < 0"
+  expr3 "isnan(r) || isinf(r) || isnan(g) || isinf(g) || isnan(b) || isinf(b)"
+  channel3 alpha
+  name C_Points
+  xpos 790
+  ypos 624
+ }
+set NC_Points [stack 0]
+push $NC_Points
+ Dot {
+  name Dot6
+  xpos 824
+  ypos 691
+ }
+set NDot6 [stack 0]
+push $NDot6
+push $NC_Flat
+ Merge2 {
+  inputs 2
+  operation plus
+  name C_Mask
+  xpos 1160
+  ypos 688
+ }
+set NC_Mask [stack 0]
+push $NC_Min
+ Dot {
+  label "  min"
+  note_font_size 14
+  hide_input true
+  name From_C_Min_7
+  xpos 1619
+  ypos 499
+ }
+set NFrom_C_Min_7 [stack 0]
+push $NC_Max
+ Dot {
+  label "  max"
+  note_font_size 14
+  hide_input true
+  name From_C_Max_8
+  xpos 1434
+  ypos 499
+ }
+set NFrom_C_Max_8 [stack 0]
+push $NFrom_C_Max_8
+ Dot {
+  name Dot9
+  xpos 1434
+  ypos 563
+ }
+set NDot9 [stack 0]
+push $NDot9
+push $NFrom_C_Min_7
+ MergeExpression {
+  inputs 2
+  expr0 "Ar == Br || Ag == Bg || Ab == Bb"
+  expr1 "0"
+  expr2 "0"
+  name C_FlatAny
+  xpos 1585
+  ypos 560
+ }
+set NC_FlatAny [stack 0]
+push $NR_Clean
+ Dot {
+  tile_color 0xc9b04aff
+  name Trunk_R1
+  xpos 2129
+  ypos 285
+ }
+set NTrunk_R1 [stack 0]
+push $NTrunk_R1
+ Dot {
+  tile_color 0xc9b04aff
+  name Trunk_R2
+  xpos 2314
+  ypos 285
+ }
+set NTrunk_R2 [stack 0]
+push $NTrunk_R2
+ Dot {
+  label "  reference, clean"
+  note_font_size 14
+  tile_color 0xc9b04aff
+  name From_R_Clean_10
+  xpos 2314
+  ypos 499
+ }
+set NFrom_R_Clean_10 [stack 0]
+push $NFrom_R_Clean_10
+ Dilate {
+  channels rgb
+  size -1
+  name R_Min
+  xpos 2280
+  ypos 560
+ }
+set NR_Min [stack 0]
+push $NTrunk_R1
+ Dot {
+  label "  reference, clean"
+  note_font_size 14
+  tile_color 0xc9b04aff
+  name From_R_Clean_11
+  xpos 2129
+  ypos 499
+ }
+set NFrom_R_Clean_11 [stack 0]
+push $NFrom_R_Clean_11
+ Dilate {
+  channels rgb
+  size 1
+  name R_Max
+  xpos 2095
+  ypos 560
+ }
+set NR_Max [stack 0]
+push $NR_Max
+ Dot {
+  name Dot12
+  xpos 2129
+  ypos 627
+ }
+set NDot12 [stack 0]
+push $NDot12
+push $NR_Min
+ MergeExpression {
+  inputs 2
+  temp_name0 cmin
+  temp_expr0 "parent.tcClampMin"
+  expr0 "(Ar == Br && Br >= cmin) || (Ag == Bg && Bg >= cmin) || (Ab == Bb && Bb >= cmin)"
+  expr1 "(Ar == 0 && Br == 0) || (Ag == 0 && Bg == 0) || (Ab == 0 && Bb == 0)"
+  expr2 "0"
+  expr3 "0"
+  channel3 alpha
+  name R_Flat
+  xpos 2280
+  ypos 624
+ }
+set NR_Flat [stack 0]
+push $NR_In
+ Dot {
+  label "  REFERENCE"
+  note_font_size 14
+  hide_input true
+  name From_R_In_13
+  xpos 1944
+  ypos 563
+ }
+set NFrom_R_In_13 [stack 0]
+push $NFrom_R_In_13
+ Expression {
+  expr0 "0"
+  expr1 "0"
+  expr2 "r < 0 || g < 0 || b < 0"
+  expr3 "isnan(r) || isinf(r) || isnan(g) || isinf(g) || isnan(b) || isinf(b)"
+  channel3 alpha
+  name R_Points
+  xpos 1910
+  ypos 624
+ }
+set NR_Points [stack 0]
+push $NR_Points
+ Dot {
+  name Dot14
+  xpos 1944
+  ypos 691
+ }
+set NDot14 [stack 0]
+push $NDot14
+push $NR_Flat
+ Merge2 {
+  inputs 2
+  operation plus
+  name R_Mask
+  xpos 2280
+  ypos 688
+ }
+set NR_Mask [stack 0]
+push $NR_Min
+ Dot {
+  label "  min"
+  note_font_size 14
+  hide_input true
+  name From_R_Min_15
+  xpos 2739
+  ypos 499
+ }
+set NFrom_R_Min_15 [stack 0]
+push $NR_Max
+ Dot {
+  label "  max"
+  note_font_size 14
+  hide_input true
+  name From_R_Max_16
+  xpos 2554
+  ypos 499
+ }
+set NFrom_R_Max_16 [stack 0]
+push $NFrom_R_Max_16
+ Dot {
+  name Dot17
+  xpos 2554
+  ypos 563
+ }
+set NDot17 [stack 0]
+push $NDot17
+push $NFrom_R_Min_15
+ MergeExpression {
+  inputs 2
+  expr0 "Ar == Br || Ag == Bg || Ab == Bb"
+  expr1 "0"
+  expr2 "0"
+  name R_FlatAny
+  xpos 2705
+  ypos 560
+ }
+set NR_FlatAny [stack 0]
+push $NR_Mask
+ Dot {
+  label "  reference problems"
+  note_font_size 14
+  hide_input true
+  name From_R_Mask_18
+  xpos 3064
+  ypos 499
+ }
+set NFrom_R_Mask_18 [stack 0]
+push $NFrom_R_Mask_18
+ Blur {
+  size {{"parent.tcTolerance * 2"}}
+  filter box
+  channels rgba
+  name R_MaskWide
+  xpos 3030
+  ypos 560
+ }
+set NR_MaskWide [stack 0]
+push $NR_FlatAny
+ Dot {
+  label "  reference flat"
+  note_font_size 14
+  hide_input true
+  name From_R_FlatAny_19
+  xpos 3304
+  ypos 499
+ }
+set NFrom_R_FlatAny_19 [stack 0]
+push $NFrom_R_FlatAny_19
+ Blur {
+  size {{"parent.tcTolerance * 2"}}
+  filter box
+  channels rgb
+  name R_FlatWide
+  xpos 3270
+  ypos 560
+ }
+set NR_FlatWide [stack 0]
+push $NTrunk_R2
+ Dot {
+  tile_color 0xc9b04aff
+  name Trunk_R3
+  xpos 3545
+  ypos 285
+ }
+set NTrunk_R3 [stack 0]
+push $NTrunk_R3
+ Dot {
+  tile_color 0xc9b04aff
+  name Trunk_R4
+  xpos 3730
+  ypos 285
+ }
+set NTrunk_R4 [stack 0]
+push $NTrunk_R4
+ Dot {
+  label "  reference, clean"
+  note_font_size 14
+  tile_color 0xc9b04aff
+  name From_R_Clean_20
+  xpos 3730
+  ypos 499
+ }
+set NFrom_R_Clean_20 [stack 0]
+push $NFrom_R_Clean_20
+ Dilate {
+  channels rgb
+  size {{"parent.tcTolerance"}}
+  name R_NearA
+  xpos 3696
+  ypos 560
+ }
+set NR_NearA [stack 0]
+push $NTrunk_R3
+ Dot {
+  label "  reference, clean"
+  note_font_size 14
+  tile_color 0xc9b04aff
+  name From_R_Clean_21
+  xpos 3545
+  ypos 499
+ }
+set NFrom_R_Clean_21 [stack 0]
+push $NFrom_R_Clean_21
+ Dilate {
+  channels rgb
+  size {{"-parent.tcTolerance"}}
+  name R_NearB
+  xpos 3511
+  ypos 560
+ }
+set NR_NearB [stack 0]
+push $NR_NearB
+ Dot {
+  name Dot22
+  xpos 3545
+  ypos 627
+ }
+set NDot22 [stack 0]
+push $NDot22
+push $NR_NearA
+ MergeExpression {
+  inputs 2
+  expr0 "min(Ar, Br)"
+  expr1 "min(Ag, Bg)"
+  expr2 "min(Ab, Bb)"
+  name R_Low
+  xpos 3696
+  ypos 624
+ }
+set NR_Low [stack 0]
+push $NR_NearA
+ Dot {
+  label "  R_NearA"
+  note_font_size 14
+  hide_input true
+  name From_R_NearA_23
+  xpos 4155
+  ypos 499
+ }
+set NFrom_R_NearA_23 [stack 0]
+push $NR_NearB
+ Dot {
+  label "  R_NearB"
+  note_font_size 14
+  hide_input true
+  name From_R_NearB_24
+  xpos 3970
+  ypos 499
+ }
+set NFrom_R_NearB_24 [stack 0]
+push $NFrom_R_NearB_24
+ Dot {
+  name Dot25
+  xpos 3970
+  ypos 563
+ }
+set NDot25 [stack 0]
+push $NDot25
+push $NFrom_R_NearA_23
+ MergeExpression {
+  inputs 2
+  expr0 "max(Ar, Br)"
+  expr1 "max(Ag, Bg)"
+  expr2 "max(Ab, Bb)"
+  name R_High
+  xpos 4121
+  ypos 560
+ }
+set NR_High [stack 0]
+push $NC_Mask
+ Dot {
+  label "  comp problems"
+  note_font_size 14
+  hide_input true
+  name From_C_Mask_26
+  xpos 5405
+  ypos 627
+ }
+set NFrom_C_Mask_26 [stack 0]
+push $NR_MaskWide
+ Dot {
+  label "  ref problems, wide"
+  note_font_size 14
+  hide_input true
+  name From_R_MaskWide_27
+  xpos 5220
+  ypos 627
+ }
+set NFrom_R_MaskWide_27 [stack 0]
+push $NFrom_R_MaskWide_27
+ Dot {
+  name Dot28
+  xpos 5220
+  ypos 691
+ }
+set NDot28 [stack 0]
+push $NDot28
+push $NFrom_C_Mask_26
+ MergeExpression {
+  inputs 2
+  temp_name0 n
+  temp_expr0 "parent.tcNew && hasRef"
+  expr0 "Br"
+  expr1 "n && Ag > 0.0005 ? 0 : Bg"
+  expr2 "Bb"
+  expr3 "n && Aa > 0.0005 ? 0 : Ba"
+  channel3 alpha
+  name C_ReportA
+  xpos 5371
+  ypos 688
+  addUserKnob {20 User}
+  addUserKnob {6 hasRef l "reference connected"}
+  hasRef {{"parent.tcRef == 0 ? \[exists parent.input1] : \[exists parent.input2]"}}
+ }
+set NC_ReportA [stack 0]
+push $NC_FlatAny
+ Dot {
+  label "  comp flat"
+  note_font_size 14
+  hide_input true
+  name From_C_FlatAny_29
+  xpos 5035
+  ypos 627
+ }
+set NFrom_C_FlatAny_29 [stack 0]
+push $NC_FlatAny
+ Dot {
+  label "  comp flat"
+  note_font_size 14
+  hide_input true
+  name From_C_FlatAny_30
+  xpos 4850
+  ypos 499
+ }
+set NFrom_C_FlatAny_30 [stack 0]
+push $NR_FlatWide
+ Dot {
+  label "  ref flat, wide"
+  note_font_size 14
+  hide_input true
+  name From_R_FlatWide_31
+  xpos 4665
+  ypos 499
+ }
+set NFrom_R_FlatWide_31 [stack 0]
+push $NFrom_R_FlatWide_31
+ Dot {
+  name Dot32
+  xpos 4665
+  ypos 563
+ }
+set NDot32 [stack 0]
+push $NDot32
+push $NFrom_C_FlatAny_30
+ MergeExpression {
+  inputs 2
+  expr0 "Br > 0.5 && Ar < 0.0005 ? 1 : 0"
+  expr1 "Br > 0.5 ? 1 : 0"
+  expr2 "0"
+  name C_FlatShare
+  xpos 4816
+  ypos 560
+ }
+set NC_FlatShare [stack 0]
+push $NC_FlatShare
+ Blur {
+  size 24
+  filter box
+  channels rgb
+  name C_FlatShareAvg
+  xpos 4816
+  ypos 624
+ }
+set NC_FlatShareAvg [stack 0]
+push $NC_FlatShareAvg
+ Dot {
+  name Dot33
+  xpos 4850
+  ypos 691
+ }
+set NDot33 [stack 0]
+push $NDot33
+push $NFrom_C_FlatAny_29
+ MergeExpression {
+  inputs 2
+  expr0 "Br > 0.5 && Ar > Ag * 0.15 ? 1 : 0"
+  expr1 "0"
+  expr2 "0"
+  name C_FlatNew
+  xpos 5001
+  ypos 688
+ }
+set NC_FlatNew [stack 0]
+push $NC_FlatNew
+ Dot {
+  name Dot34
+  xpos 5035
+  ypos 755
+ }
+set NDot34 [stack 0]
+push $NDot34
+push $NC_ReportA
+ MergeExpression {
+  inputs 2
+  temp_name0 n
+  temp_expr0 "parent.tcNew && hasRef"
+  expr0 "n ? Ar : Br"
+  expr1 "Bg"
+  expr2 "Bb"
+  expr3 "Ba"
+  channel3 alpha
+  name C_ReportB
+  xpos 5371
+  ypos 752
+  addUserKnob {20 User}
+  addUserKnob {6 hasRef l "reference connected"}
+  hasRef {{"parent.tcRef == 0 ? \[exists parent.input1] : \[exists parent.input2]"}}
+ }
+set NC_ReportB [stack 0]
+push $NTrunk_C2
+ Dot {
+  tile_color 0x3a7fd5ff
+  name Trunk_C3
+  xpos 5830
+  ypos 221
+ }
+set NTrunk_C3 [stack 0]
+push $NTrunk_C3
+ Dot {
+  tile_color 0x3a7fd5ff
+  name Trunk_C4
+  xpos 6340
+  ypos 221
+ }
+set NTrunk_C4 [stack 0]
+push $NTrunk_C4
+ Dot {
+  tile_color 0x3a7fd5ff
+  name Trunk_C5
+  xpos 6710
+  ypos 221
+ }
+set NTrunk_C5 [stack 0]
+push $NTrunk_C5
+ Dot {
+  tile_color 0x3a7fd5ff
+  name Trunk_C6
+  xpos 6895
+  ypos 221
+ }
+set NTrunk_C6 [stack 0]
+push $NTrunk_C6
+ Dot {
+  label "  comp, clean"
+  note_font_size 14
+  tile_color 0x3a7fd5ff
+  name From_C_Clean_40
+  xpos 6895
+  ypos 627
+ }
+set NFrom_C_Clean_40 [stack 0]
+push $NTrunk_C5
+ Dot {
+  label "  comp, clean"
+  note_font_size 14
+  tile_color 0x3a7fd5ff
+  name From_C_Clean_41
+  xpos 6710
+  ypos 499
+ }
+set NFrom_C_Clean_41 [stack 0]
+push $NFrom_C_Clean_41
+ Blur {
+  size 16
+  filter box
+  channels rgb
+  name C_Average
+  xpos 6676
+  ypos 560
+ }
+set NC_Average [stack 0]
+push $NTrunk_R4
+ Dot {
+  tile_color 0xc9b04aff
+  name Trunk_R5
+  xpos 6525
+  ypos 285
+ }
+set NTrunk_R5 [stack 0]
+push $NTrunk_R5
+ Dot {
+  label "  reference, clean"
+  note_font_size 14
+  tile_color 0xc9b04aff
+  name From_R_Clean_42
+  xpos 6525
+  ypos 499
+ }
+set NFrom_R_Clean_42 [stack 0]
+push $NFrom_R_Clean_42
+ Blur {
+  size 16
+  filter box
+  channels rgb
+  name R_Average
+  xpos 6491
+  ypos 560
+ }
+set NR_Average [stack 0]
+push $NR_Average
+ Dot {
+  name Dot43
+  xpos 6525
+  ypos 627
+ }
+set NDot43 [stack 0]
+push $NDot43
+push $NC_Average
+ MergeExpression {
+  inputs 2
+  expr0 "Br < min(Ar, 0) - 0.001 ? 1 : 0"
+  expr1 "Bg < min(Ag, 0) - 0.001 ? 1 : 0"
+  expr2 "Bb < min(Ab, 0) - 0.001 ? 1 : 0"
+  name C_AverageBelow
+  xpos 6676
+  ypos 624
+ }
+set NC_AverageBelow [stack 0]
+push $NC_AverageBelow
+ Dot {
+  name Dot44
+  xpos 6710
+  ypos 691
+ }
+set NDot44 [stack 0]
+push $NDot44
+push $NFrom_C_Clean_40
+ MergeExpression {
+  inputs 2
+  expr0 "Br < 0 && Ar > 0.5 ? 1 : 0"
+  expr1 "Bg < 0 && Ag > 0.5 ? 1 : 0"
+  expr2 "Bb < 0 && Ab > 0.5 ? 1 : 0"
+  name C_NegPushed
+  xpos 6861
+  ypos 688
+ }
+set NC_NegPushed [stack 0]
+push $NTrunk_C4
+ Dot {
+  label "  comp, clean"
+  note_font_size 14
+  tile_color 0x3a7fd5ff
+  name From_C_Clean_45
+  xpos 6340
+  ypos 627
+ }
+set NFrom_C_Clean_45 [stack 0]
+push $NR_Low
+ Dot {
+  label "  reference min nearby"
+  note_font_size 14
+  hide_input true
+  name From_R_Low_46
+  xpos 6155
+  ypos 627
+ }
+set NFrom_R_Low_46 [stack 0]
+push $NFrom_R_Low_46
+ Dot {
+  name Dot47
+  xpos 6155
+  ypos 691
+ }
+set NDot47 [stack 0]
+push $NDot47
+push $NFrom_C_Clean_45
+ MergeExpression {
+  inputs 2
+  expr0 "Br < min(Ar, 0) * 2 - parent.tcNegFloor ? 1 : 0"
+  expr1 "Bg < min(Ag, 0) * 2 - parent.tcNegFloor ? 1 : 0"
+  expr2 "Bb < min(Ab, 0) * 2 - parent.tcNegFloor ? 1 : 0"
+  name C_NegTooDeep
+  xpos 6306
+  ypos 688
+ }
+set NC_NegTooDeep [stack 0]
+push $NC_NegTooDeep
+ Dot {
+  name Dot48
+  xpos 6340
+  ypos 755
+ }
+set NDot48 [stack 0]
+push $NDot48
+push $NC_NegPushed
+ MergeExpression {
+  inputs 2
+  expr0 "0"
+  expr1 "0"
+  expr2 "max(Br, max(Bg, Bb)) > 0.5 || max(Ar, max(Ag, Ab)) > 0.5 ? 1 : 0"
+  name C_NegNew
+  xpos 6861
+  ypos 752
+ }
+set NC_NegNew [stack 0]
+push $NC_NegNew
+ Dot {
+  label "  suspicious negatives"
+  note_font_size 14
+  hide_input true
+  name From_C_NegNew_35
+  xpos 4480
+  ypos 755
+ }
+set NFrom_C_NegNew_35 [stack 0]
+push $NFrom_C_NegNew_35
+ Dot {
+  name Dot36
+  xpos 4480
+  ypos 819
+ }
+set NDot36 [stack 0]
+push $NDot36
+push $NC_ReportB
+ MergeExpression {
+  inputs 2
+  temp_name0 n
+  temp_expr0 "parent.tcNew && hasRef"
+  expr0 "Br"
+  expr1 "Bg"
+  expr2 "n ? Ab : Bb"
+  expr3 "Ba"
+  channel3 alpha
+  name C_Report
+  xpos 5371
+  ypos 816
+  addUserKnob {20 User}
+  addUserKnob {6 hasRef l "reference connected"}
+  hasRef {{"parent.tcRef == 0 ? \[exists parent.input1] : \[exists parent.input2]"}}
+ }
+set NC_Report [stack 0]
+push $NTrunk_C3
+ Dot {
+  label "  comp, clean"
+  note_font_size 14
+  tile_color 0x3a7fd5ff
+  name From_C_Clean_37
+  xpos 5830
+  ypos 499
+ }
+set NFrom_C_Clean_37 [stack 0]
+push $NR_High
+ Dot {
+  label "  reference max nearby"
+  note_font_size 14
+  hide_input true
+  name From_R_High_38
+  xpos 5645
+  ypos 499
+ }
+set NFrom_R_High_38 [stack 0]
+push $NFrom_R_High_38
+ Dot {
+  name Dot39
+  xpos 5645
+  ypos 563
+ }
+set NDot39 [stack 0]
+push $NDot39
+push $NFrom_C_Clean_37
+ MergeExpression {
+  inputs 2
+  temp_name0 n
+  temp_expr0 "parent.tcNew && hasRef"
+  temp_name1 m
+  temp_expr1 "max(Br, max(Bg, Bb))"
+  temp_name2 ref
+  temp_expr2 "max(Ar, max(Ag, Ab))"
+  expr0 "n && m <= ref * 1.25 ? 0 : m"
+  expr1 "n && m <= ref * 1.25 ? 0 : m"
+  expr2 "n && m <= ref * 1.25 ? 0 : m"
+  name C_Hot
+  xpos 5796
+  ypos 560
+  addUserKnob {20 User}
+  addUserKnob {6 hasRef l "reference connected"}
+  hasRef {{"parent.tcRef == 0 ? \[exists parent.input1] : \[exists parent.input2]"}}
+ }
+set NC_Hot [stack 0]
+push $NTrunk_C6
+ Dot {
+  tile_color 0x3a7fd5ff
+  name Trunk_C7
+  xpos 7405
+  ypos 221
+ }
+set NTrunk_C7 [stack 0]
+push $NTrunk_C7
+ Dot {
+  label "  comp, clean"
+  note_font_size 14
+  tile_color 0x3a7fd5ff
+  name From_C_Clean_49
+  xpos 7405
+  ypos 499
+ }
+set NFrom_C_Clean_49 [stack 0]
+push $NFrom_C_Clean_49
+ Blur {
+  size 8
+  name C_Soft
+  xpos 7371
+  ypos 560
+ }
+set NC_Soft [stack 0]
+push $NTrunk_R5
+ Dot {
+  tile_color 0xc9b04aff
+  name Trunk_R6
+  xpos 7220
+  ypos 285
+ }
+set NTrunk_R6 [stack 0]
+push $NTrunk_R6
+ Dot {
+  label "  reference, clean"
+  note_font_size 14
+  tile_color 0xc9b04aff
+  name From_R_Clean_50
+  xpos 7220
+  ypos 499
+ }
+set NFrom_R_Clean_50 [stack 0]
+push $NFrom_R_Clean_50
+ Blur {
+  size 8
+  name R_Soft
+  xpos 7186
+  ypos 560
+ }
+set NR_Soft [stack 0]
+push $NR_Soft
+ Dot {
+  name Dot51
+  xpos 7220
+  ypos 627
+ }
+set NDot51 [stack 0]
+push $NDot51
+push $NC_Soft
+ MergeExpression {
+  inputs 2
+  temp_name0 m
+  temp_expr0 "max(Br, max(Bg, Bb))"
+  temp_name1 ref
+  temp_expr1 "max(Ar, max(Ag, Ab))"
+  expr0 "hasRef && ref > 1 && m >= parent.tcClampMin && m < ref * parent.tcLost ? 1 : 0"
+  expr1 "0"
+  expr2 "0"
+  name C_Lost
+  xpos 7371
+  ypos 624
+  addUserKnob {20 User}
+  addUserKnob {6 hasRef l "reference connected"}
+  hasRef {{"parent.tcRef == 0 ? \[exists parent.input1] : \[exists parent.input2]"}}
+ }
+set NC_Lost [stack 0]
+push $NTrunk_C7
+ Dot {
+  tile_color 0x3a7fd5ff
+  name Trunk_C8
+  xpos 8285
+  ypos 221
+ }
+set NTrunk_C8 [stack 0]
+push $NTrunk_C8
+ Dot {
+  label "  comp, clean"
+  note_font_size 14
+  tile_color 0x3a7fd5ff
+  name From_C_Clean_52
+  xpos 8285
+  ypos 499
+ }
+set NFrom_C_Clean_52 [stack 0]
+push $NFrom_C_Clean_52
+ Expression {
+  expr0 "r * 0.2126 + g * 0.7152 + b * 0.0722"
+  expr1 "max(r * 0.2126 + g * 0.7152 + b * 0.0722, 0)"
+  expr2 "0"
+  name C_Luma
+  xpos 8251
+  ypos 560
+ }
+set NC_Luma [stack 0]
+push $NC_Luma
+ Matrix {
+  channels {rgba.red -rgba.green -rgba.blue -rgba.alpha}
+  matrix {
+     {1 -2 1}
+     {-2 4 -2}
+     {1 -2 1}
+   }
+  name C_Noise
+  xpos 8251
+  ypos 624
+ }
+set NC_Noise [stack 0]
+push $NC_Noise
+ Expression {
+  expr0 "r * r / 36"
+  expr1 "g"
+  expr2 "0"
+  name C_NoiseSq
+  xpos 8251
+  ypos 688
+ }
+set NC_NoiseSq [stack 0]
+push $NC_NoiseSq
+ Blur {
+  size 12
+  filter box
+  name C_NoiseAvg
+  xpos 8251
+  ypos 752
+ }
+set NC_NoiseAvg [stack 0]
+push $NC_NoiseAvg
+ Expression {
+  expr0 "max(r, 0) / (max(g, 0) + 0.01)"
+  expr1 "0"
+  expr2 "0"
+  name C_NoiseNorm
+  xpos 8251
+  ypos 816
+ }
+set NC_NoiseNorm [stack 0]
+push $NC_NoiseNorm
+ Dilate {
+  channels rgb
+  size 16
+  name C_NoiseA
+  xpos 8251
+  ypos 880
+ }
+set NC_NoiseA [stack 0]
+push $NC_NoiseNorm
+ Dot {
+  label "  C_NoiseNorm"
+  note_font_size 14
+  hide_input true
+  name From_C_NoiseNorm_53
+  xpos 8100
+  ypos 819
+ }
+set NFrom_C_NoiseNorm_53 [stack 0]
+push $NFrom_C_NoiseNorm_53
+ Dilate {
+  channels rgb
+  size -16
+  name C_NoiseB
+  xpos 8066
+  ypos 880
+ }
+set NC_NoiseB [stack 0]
+push $NC_NoiseB
+ Dot {
+  name Dot54
+  xpos 8100
+  ypos 947
+ }
+set NDot54 [stack 0]
+push $NDot54
+push $NC_NoiseA
+ MergeExpression {
+  inputs 2
+  expr0 "min(Ar, Br)"
+  expr1 "0"
+  expr2 "0"
+  name C_Stats
+  xpos 8251
+  ypos 944
+ }
+set NC_Stats [stack 0]
+push $NTrunk_R6
+ Dot {
+  tile_color 0xc9b04aff
+  name Trunk_R7
+  xpos 7915
+  ypos 285
+ }
+set NTrunk_R7 [stack 0]
+push $NTrunk_R7
+ Dot {
+  label "  reference, clean"
+  note_font_size 14
+  tile_color 0xc9b04aff
+  name From_R_Clean_55
+  xpos 7915
+  ypos 499
+ }
+set NFrom_R_Clean_55 [stack 0]
+push $NFrom_R_Clean_55
+ Expression {
+  expr0 "r * 0.2126 + g * 0.7152 + b * 0.0722"
+  expr1 "max(r * 0.2126 + g * 0.7152 + b * 0.0722, 0)"
+  expr2 "0"
+  name R_Luma
+  xpos 7881
+  ypos 560
+ }
+set NR_Luma [stack 0]
+push $NR_Luma
+ Matrix {
+  channels {rgba.red -rgba.green -rgba.blue -rgba.alpha}
+  matrix {
+     {1 -2 1}
+     {-2 4 -2}
+     {1 -2 1}
+   }
+  name R_Noise
+  xpos 7881
+  ypos 624
+ }
+set NR_Noise [stack 0]
+push $NR_Noise
+ Expression {
+  expr0 "r * r / 36"
+  expr1 "g"
+  expr2 "0"
+  name R_NoiseSq
+  xpos 7881
+  ypos 688
+ }
+set NR_NoiseSq [stack 0]
+push $NR_NoiseSq
+ Blur {
+  size 12
+  filter box
+  name R_NoiseAvg
+  xpos 7881
+  ypos 752
+ }
+set NR_NoiseAvg [stack 0]
+push $NR_NoiseAvg
+ Expression {
+  expr0 "max(r, 0) / (max(g, 0) + 0.01)"
+  expr1 "0"
+  expr2 "0"
+  name R_NoiseNorm
+  xpos 7881
+  ypos 816
+ }
+set NR_NoiseNorm [stack 0]
+push $NR_NoiseNorm
+ Dilate {
+  channels rgb
+  size 16
+  name R_NoiseA
+  xpos 7881
+  ypos 880
+ }
+set NR_NoiseA [stack 0]
+push $NR_NoiseNorm
+ Dot {
+  label "  R_NoiseNorm"
+  note_font_size 14
+  hide_input true
+  name From_R_NoiseNorm_56
+  xpos 7730
+  ypos 819
+ }
+set NFrom_R_NoiseNorm_56 [stack 0]
+push $NFrom_R_NoiseNorm_56
+ Dilate {
+  channels rgb
+  size -16
+  name R_NoiseB
+  xpos 7696
+  ypos 880
+ }
+set NR_NoiseB [stack 0]
+push $NR_NoiseB
+ Dot {
+  name Dot57
+  xpos 7730
+  ypos 947
+ }
+set NDot57 [stack 0]
+push $NDot57
+push $NR_NoiseA
+ MergeExpression {
+  inputs 2
+  expr0 "min(Ar, Br)"
+  expr1 "0"
+  expr2 "0"
+  name R_Stats
+  xpos 7881
+  ypos 944
+ }
+set NR_Stats [stack 0]
+push $NR_Stats
+ Dot {
+  name Dot58
+  xpos 7915
+  ypos 1011
+ }
+set NDot58 [stack 0]
+push $NDot58
+push $NC_Stats
+ MergeExpression {
+  inputs 2
+  temp_name0 k
+  temp_expr0 "parent.tcGrainTol"
+  temp_name1 ok
+  temp_expr1 "hasRef && Ar > 0.000000001"
+  expr0 "ok && Br > Ar * k * k ? 1 : 0"
+  expr1 "ok && Br * k * k < Ar ? 1 : 0"
+  expr2 "ok"
+  name C_GrainFlag
+  xpos 8251
+  ypos 1008
+  addUserKnob {20 User}
+  addUserKnob {6 hasRef l "reference connected"}
+  hasRef {{"parent.tcRef == 0 ? \[exists parent.input1] : \[exists parent.input2]"}}
+ }
+set NC_GrainFlag [stack 0]
+push $NC_In
+ Dot {
+  label "  COMP"
+  note_font_size 14
+  hide_input true
+  name From_C_In_59
+  xpos 8610
+  ypos 691
+ }
+set NFrom_C_In_59 [stack 0]
+push $NTrunk_C8
+ Dot {
+  tile_color 0x3a7fd5ff
+  name Trunk_C9
+  xpos 8980
+  ypos 221
+ }
+set NTrunk_C9 [stack 0]
+push $NTrunk_C9
+ Dot {
+  tile_color 0x3a7fd5ff
+  name Trunk_C10
+  xpos 9165
+  ypos 221
+ }
+set NTrunk_C10 [stack 0]
+push $NTrunk_C10
+ Dot {
+  label "  comp, clean"
+  note_font_size 14
+  tile_color 0x3a7fd5ff
+  name From_C_Clean_60
+  xpos 9165
+  ypos 563
+ }
+set NFrom_C_Clean_60 [stack 0]
+push $NTrunk_C9
+ Dot {
+  label "  comp, clean"
+  note_font_size 14
+  tile_color 0x3a7fd5ff
+  name From_C_Clean_61
+  xpos 8980
+  ypos 499
+ }
+set NFrom_C_Clean_61 [stack 0]
+push $NFrom_C_Clean_61
+ Blur {
+  size {{"parent.tcGrainSize"}}
+  name C_GrainBlur
+  xpos 8946
+  ypos 560
+ }
+set NC_GrainBlur [stack 0]
+push $NC_GrainBlur
+ Dot {
+  name Dot62
+  xpos 8980
+  ypos 627
+ }
+set NDot62 [stack 0]
+push $NDot62
+push $NFrom_C_Clean_60
+ MergeExpression {
+  inputs 2
+  temp_name0 amt
+  temp_expr0 "parent.tcGrainAmount"
+  temp_name1 solo
+  temp_expr1 "parent.tcGrainOnly"
+  expr0 "(solo ? 0.18 : Br) + (Br - Ar) * amt"
+  expr1 "(solo ? 0.18 : Bg) + (Bg - Ag) * amt"
+  expr2 "(solo ? 0.18 : Bb) + (Bb - Ab) * amt"
+  name C_Grain
+  xpos 9131
+  ypos 624
+ }
+set NC_Grain [stack 0]
+push $NC_GrainFlag
+ Dot {
+  label "  grain result"
+  note_font_size 14
+  hide_input true
+  name From_C_GrainFlag_63
+  xpos 8795
+  ypos 627
+ }
+set NFrom_C_GrainFlag_63 [stack 0]
+push $NFrom_C_GrainFlag_63
+ Dot {
+  name Dot64
+  xpos 8795
+  ypos 691
+ }
+set NDot64 [stack 0]
+push $NDot64
+push $NC_Grain
+ MergeExpression {
+  inputs 2
+  expr0 "Ar > 0.5 ? Br * 0.5 + 0.5 : (Ag > 0.5 ? Br * 0.5 : Br)"
+  expr1 "Ar > 0.5 || Ag > 0.5 ? Bg * 0.5 : Bg"
+  expr2 "Ag > 0.5 ? Bb * 0.5 + 0.5 : (Ar > 0.5 ? Bb * 0.5 : Bb)"
+  disable {{"!parent.tcOverlay"}}
+  name C_GrainMark
+  xpos 9131
+  ypos 688
+ }
+set NC_GrainMark [stack 0]
+push $NTrunk_C10
+ Dot {
+  tile_color 0x3a7fd5ff
+  name Trunk_C11
+  xpos 9720
+  ypos 221
+ }
+set NTrunk_C11 [stack 0]
+push $NTrunk_C11
+ Dot {
+  label "  comp, clean"
+  note_font_size 14
+  tile_color 0x3a7fd5ff
+  name From_C_Clean_65
+  xpos 9720
+  ypos 563
+ }
+set NFrom_C_Clean_65 [stack 0]
+push $NC_Report
+ Dot {
+  label "  NEW PROBLEMS"
+  note_font_size 14
+  hide_input true
+  name From_C_Report_66
+  xpos 9535
+  ypos 499
+ }
+set NFrom_C_Report_66 [stack 0]
+push $NFrom_C_Report_66
+ Blur {
+  size 14
+  filter box
+  channels alpha
+  name C_BadWide
+  xpos 9501
+  ypos 560
+ }
+set NC_BadWide [stack 0]
+push $NC_BadWide
+ Dot {
+  name Dot67
+  xpos 9535
+  ypos 627
+ }
+set NDot67 [stack 0]
+push $NDot67
+push $NFrom_C_Clean_65
+ MergeExpression {
+  inputs 2
+  temp_name0 grey
+  temp_expr0 "min(max(Br * 0.2126 + Bg * 0.7152 + Bb * 0.0722, 0), 1) * 0.35"
+  temp_name1 bad
+  temp_expr1 "Aa > 0.0005"
+  temp_name2 cl
+  temp_expr2 "Ar > 0.5"
+  expr0 "bad || cl ? 1 : grey"
+  expr1 "bad || cl ? 0 : grey"
+  expr2 "bad ? 1 : (cl ? 0 : grey)"
+  name C_Clamped
+  xpos 9686
+  ypos 624
+ }
+set NC_Clamped [stack 0]
+push $NC_Lost
+ Dot {
+  label "  lost highlights"
+  note_font_size 14
+  hide_input true
+  name From_C_Lost_68
+  xpos 9350
+  ypos 627
+ }
+set NFrom_C_Lost_68 [stack 0]
+push $NFrom_C_Lost_68
+ Dot {
+  name Dot69
+  xpos 9350
+  ypos 691
+ }
+set NDot69 [stack 0]
+push $NDot69
+push $NC_Clamped
+ MergeExpression {
+  inputs 2
+  temp_name0 t
+  temp_expr0 "Ar > 0.5 && Br == Bg && Bg == Bb"
+  expr0 "t ? 1 : Br"
+  expr1 "t ? 0.8 : Bg"
+  expr2 "t ? 0 : Bb"
+  name C_ClampedLost
+  xpos 9686
+  ypos 688
+ }
+set NC_ClampedLost [stack 0]
+push $NTrunk_C11
+ Dot {
+  tile_color 0x3a7fd5ff
+  name Trunk_C12
+  xpos 10090
+  ypos 221
+ }
+set NTrunk_C12 [stack 0]
+push $NTrunk_C12
+ Dot {
+  label "  comp, clean"
+  note_font_size 14
+  tile_color 0x3a7fd5ff
+  name From_C_Clean_70
+  xpos 10090
+  ypos 563
+ }
+set NFrom_C_Clean_70 [stack 0]
+push $NFrom_C_Clean_70
+ Grade {
+  gamma {{"parent.tcDarksGamma"}}
+  black_clamp false
+  name C_DarksGrade
+  xpos 10056
+  ypos 624
+ }
+set NC_DarksGrade [stack 0]
+push $NC_Report
+ Dot {
+  label "  NEW PROBLEMS"
+  note_font_size 14
+  hide_input true
+  name From_C_Report_71
+  xpos 9905
+  ypos 627
+ }
+set NFrom_C_Report_71 [stack 0]
+push $NFrom_C_Report_71
+ Dot {
+  name Dot72
+  xpos 9905
+  ypos 691
+ }
+set NDot72 [stack 0]
+push $NDot72
+push $NC_DarksGrade
+ MergeExpression {
+  inputs 2
+  temp_name0 neg
+  temp_expr0 "Ab > 0.5"
+  temp_name1 clip
+  temp_expr1 "Ag > 0.5"
+  expr0 "neg ? 0 : (clip ? 1 : Br)"
+  expr1 "neg ? 1 : (clip ? 0.4 : Bg)"
+  expr2 "neg ? 1 : (clip ? 0 : Bb)"
+  disable {{"!parent.tcOverlay"}}
+  name C_Darks
+  xpos 10056
+  ypos 688
+ }
+set NC_Darks [stack 0]
+push $NTrunk_C12
+ Dot {
+  tile_color 0x3a7fd5ff
+  name Trunk_C13
+  xpos 10460
+  ypos 221
+ }
+set NTrunk_C13 [stack 0]
+push $NTrunk_C13
+ Dot {
+  label "  comp, clean"
+  note_font_size 14
+  tile_color 0x3a7fd5ff
+  name From_C_Clean_73
+  xpos 10460
+  ypos 563
+ }
+set NFrom_C_Clean_73 [stack 0]
+push $NFrom_C_Clean_73
+ Grade {
+  white {{"pow(2, parent.tcBrightsStops)"}}
+  black_clamp false
+  name C_BrightsGrade
+  xpos 10426
+  ypos 624
+ }
+set NC_BrightsGrade [stack 0]
+push $NC_Hot
+ Dot {
+  label "  new brights"
+  note_font_size 14
+  hide_input true
+  name From_C_Hot_74
+  xpos 10275
+  ypos 627
+ }
+set NFrom_C_Hot_74 [stack 0]
+push $NFrom_C_Hot_74
+ Dot {
+  name Dot75
+  xpos 10275
+  ypos 691
+ }
+set NDot75 [stack 0]
+push $NDot75
+push $NC_BrightsGrade
+ MergeExpression {
+  inputs 2
+  temp_name0 m
+  temp_expr0 "max(Ar, max(Ag, Ab))"
+  temp_name1 lo
+  temp_expr1 "parent.tcBand1"
+  temp_name2 mid
+  temp_expr2 "parent.tcBand2"
+  temp_name3 hi
+  temp_expr3 "parent.tcBand3"
+  expr0 "m >= mid ? 1 : (m >= lo ? 0 : Br)"
+  expr1 "m >= hi ? 0 : (m >= lo ? 1 : Bg)"
+  expr2 "m >= lo ? 0 : Bb"
+  disable {{"!parent.tcOverlay"}}
+  name C_Brights
+  xpos 10426
+  ypos 688
+ }
+set NC_Brights [stack 0]
+push $NTrunk_C13
+ Dot {
+  tile_color 0x3a7fd5ff
+  name Trunk_C14
+  xpos 10645
+  ypos 221
+ }
+set NTrunk_C14 [stack 0]
+push $NTrunk_C14
+ Dot {
+  label "  comp, clean"
+  note_font_size 14
+  tile_color 0x3a7fd5ff
+  name From_C_Clean_76
+  xpos 10645
+  ypos 627
+ }
+set NFrom_C_Clean_76 [stack 0]
+push $NFrom_C_Clean_76
+ Saturation {
+  saturation {{"parent.tcSat"}}
+  name C_Sat
+  xpos 10611
+  ypos 688
+ }
+set NC_Sat [stack 0]
+push $NC_Sat
+push $NC_Brights
+push $NC_Darks
+push $NC_ClampedLost
+push $NC_GrainMark
+push $NFrom_C_In_59
+ Switch {
+  inputs 6
+  which {{"min(parent.tcView, 5)"}}
+  name C_View
+  xpos 9593
+  ypos 880
+ }
+set NC_View [stack 0]
+push $NR_In
+ Dot {
+  label "  REFERENCE"
+  note_font_size 14
+  hide_input true
+  name From_R_In_77
+  xpos 10970
+  ypos 627
+ }
+set NFrom_R_In_77 [stack 0]
+push $NTrunk_R7
+ Dot {
+  tile_color 0xc9b04aff
+  name Trunk_R8
+  xpos 11155
+  ypos 285
+ }
+set NTrunk_R8 [stack 0]
+push $NTrunk_R8
+ Dot {
+  tile_color 0xc9b04aff
+  name Trunk_R9
+  xpos 11340
+  ypos 285
+ }
+set NTrunk_R9 [stack 0]
+push $NTrunk_R9
+ Dot {
+  label "  reference, clean"
+  note_font_size 14
+  tile_color 0xc9b04aff
+  name From_R_Clean_78
+  xpos 11340
+  ypos 563
+ }
+set NFrom_R_Clean_78 [stack 0]
+push $NTrunk_R8
+ Dot {
+  label "  reference, clean"
+  note_font_size 14
+  tile_color 0xc9b04aff
+  name From_R_Clean_79
+  xpos 11155
+  ypos 499
+ }
+set NFrom_R_Clean_79 [stack 0]
+push $NFrom_R_Clean_79
+ Blur {
+  size {{"parent.tcGrainSize"}}
+  name R_GrainBlur
+  xpos 11121
+  ypos 560
+ }
+set NR_GrainBlur [stack 0]
+push $NR_GrainBlur
+ Dot {
+  name Dot80
+  xpos 11155
+  ypos 627
+ }
+set NDot80 [stack 0]
+push $NDot80
+push $NFrom_R_Clean_78
+ MergeExpression {
+  inputs 2
+  temp_name0 amt
+  temp_expr0 "parent.tcGrainAmount"
+  temp_name1 solo
+  temp_expr1 "parent.tcGrainOnly"
+  expr0 "(solo ? 0.18 : Br) + (Br - Ar) * amt"
+  expr1 "(solo ? 0.18 : Bg) + (Bg - Ag) * amt"
+  expr2 "(solo ? 0.18 : Bb) + (Bb - Ab) * amt"
+  name R_Grain
+  xpos 11306
+  ypos 624
+ }
+set NR_Grain [stack 0]
+push $NTrunk_R9
+ Dot {
+  tile_color 0xc9b04aff
+  name Trunk_R10
+  xpos 11710
+  ypos 285
+ }
+set NTrunk_R10 [stack 0]
+push $NTrunk_R10
+ Dot {
+  label "  reference, clean"
+  note_font_size 14
+  tile_color 0xc9b04aff
+  name From_R_Clean_81
+  xpos 11710
+  ypos 563
+ }
+set NFrom_R_Clean_81 [stack 0]
+push $NR_Mask
+ Dot {
+  label "  reference problems"
+  note_font_size 14
+  hide_input true
+  name From_R_Mask_82
+  xpos 11525
+  ypos 499
+ }
+set NFrom_R_Mask_82 [stack 0]
+push $NFrom_R_Mask_82
+ Blur {
+  size 14
+  filter box
+  channels alpha
+  name R_BadWide
+  xpos 11491
+  ypos 560
+ }
+set NR_BadWide [stack 0]
+push $NR_BadWide
+ Dot {
+  name Dot83
+  xpos 11525
+  ypos 627
+ }
+set NDot83 [stack 0]
+push $NDot83
+push $NFrom_R_Clean_81
+ MergeExpression {
+  inputs 2
+  temp_name0 grey
+  temp_expr0 "min(max(Br * 0.2126 + Bg * 0.7152 + Bb * 0.0722, 0), 1) * 0.35"
+  temp_name1 bad
+  temp_expr1 "Aa > 0.0005"
+  temp_name2 cl
+  temp_expr2 "Ar > 0.5"
+  expr0 "bad || cl ? 1 : grey"
+  expr1 "bad || cl ? 0 : grey"
+  expr2 "bad ? 1 : (cl ? 0 : grey)"
+  name R_Clamped
+  xpos 11676
+  ypos 624
+ }
+set NR_Clamped [stack 0]
+push $NTrunk_R10
+ Dot {
+  tile_color 0xc9b04aff
+  name Trunk_R11
+  xpos 12080
+  ypos 285
+ }
+set NTrunk_R11 [stack 0]
+push $NTrunk_R11
+ Dot {
+  label "  reference, clean"
+  note_font_size 14
+  tile_color 0xc9b04aff
+  name From_R_Clean_84
+  xpos 12080
+  ypos 499
+ }
+set NFrom_R_Clean_84 [stack 0]
+push $NFrom_R_Clean_84
+ Grade {
+  gamma {{"parent.tcDarksGamma"}}
+  black_clamp false
+  name R_DarksGrade
+  xpos 12046
+  ypos 560
+ }
+set NR_DarksGrade [stack 0]
+push $NR_Mask
+ Dot {
+  label "  reference problems"
+  note_font_size 14
+  hide_input true
+  name From_R_Mask_85
+  xpos 11895
+  ypos 563
+ }
+set NFrom_R_Mask_85 [stack 0]
+push $NFrom_R_Mask_85
+ Dot {
+  name Dot86
+  xpos 11895
+  ypos 627
+ }
+set NDot86 [stack 0]
+push $NDot86
+push $NR_DarksGrade
+ MergeExpression {
+  inputs 2
+  temp_name0 neg
+  temp_expr0 "Ab > 0.5"
+  temp_name1 clip
+  temp_expr1 "Ag > 0.5"
+  expr0 "neg ? 0 : (clip ? 1 : Br)"
+  expr1 "neg ? 1 : (clip ? 0.4 : Bg)"
+  expr2 "neg ? 1 : (clip ? 0 : Bb)"
+  disable {{"!parent.tcOverlay"}}
+  name R_Darks
+  xpos 12046
+  ypos 624
+ }
+set NR_Darks [stack 0]
+push $NTrunk_R11
+ Dot {
+  tile_color 0xc9b04aff
+  name Trunk_R12
+  xpos 12265
+  ypos 285
+ }
+set NTrunk_R12 [stack 0]
+push $NTrunk_R12
+ Dot {
+  tile_color 0xc9b04aff
+  name Trunk_R13
+  xpos 12450
+  ypos 285
+ }
+set NTrunk_R13 [stack 0]
+push $NTrunk_R13
+ Dot {
+  label "  reference, clean"
+  note_font_size 14
+  tile_color 0xc9b04aff
+  name From_R_Clean_87
+  xpos 12450
+  ypos 499
+ }
+set NFrom_R_Clean_87 [stack 0]
+push $NFrom_R_Clean_87
+ Grade {
+  white {{"pow(2, parent.tcBrightsStops)"}}
+  black_clamp false
+  name R_BrightsGrade
+  xpos 12416
+  ypos 560
+ }
+set NR_BrightsGrade [stack 0]
+push $NTrunk_R12
+ Dot {
+  label "  reference, clean"
+  note_font_size 14
+  tile_color 0xc9b04aff
+  name From_R_Clean_88
+  xpos 12265
+  ypos 563
+ }
+set NFrom_R_Clean_88 [stack 0]
+push $NFrom_R_Clean_88
+ Dot {
+  name Dot89
+  xpos 12265
+  ypos 627
+ }
+set NDot89 [stack 0]
+push $NDot89
+push $NR_BrightsGrade
+ MergeExpression {
+  inputs 2
+  temp_name0 m
+  temp_expr0 "max(Ar, max(Ag, Ab))"
+  temp_name1 lo
+  temp_expr1 "parent.tcBand1"
+  temp_name2 mid
+  temp_expr2 "parent.tcBand2"
+  temp_name3 hi
+  temp_expr3 "parent.tcBand3"
+  expr0 "m >= mid ? 1 : (m >= lo ? 0 : Br)"
+  expr1 "m >= hi ? 0 : (m >= lo ? 1 : Bg)"
+  expr2 "m >= lo ? 0 : Bb"
+  disable {{"!parent.tcOverlay"}}
+  name R_Brights
+  xpos 12416
+  ypos 624
+ }
+set NR_Brights [stack 0]
+push $NTrunk_R13
+ Dot {
+  tile_color 0xc9b04aff
+  name Trunk_R14
+  xpos 12635
+  ypos 285
+ }
+set NTrunk_R14 [stack 0]
+push $NTrunk_R14
+ Dot {
+  label "  reference, clean"
+  note_font_size 14
+  tile_color 0xc9b04aff
+  name From_R_Clean_90
+  xpos 12635
+  ypos 563
+ }
+set NFrom_R_Clean_90 [stack 0]
+push $NFrom_R_Clean_90
+ Saturation {
+  saturation {{"parent.tcSat"}}
+  name R_Sat
+  xpos 12601
+  ypos 624
+ }
+set NR_Sat [stack 0]
+push $NR_Sat
+push $NR_Brights
+push $NR_Darks
+push $NR_Clamped
+push $NR_Grain
+push $NFrom_R_In_77
+ Switch {
+  inputs 6
+  which {{"min(parent.tcView, 5)"}}
+  name R_View
+  xpos 11768
+  ypos 816
+ }
+set NR_View [stack 0]
+push $NC_View
+ Dot {
+  label "  comp view"
+  note_font_size 14
+  hide_input true
+  name From_C_View_91
+  xpos 13700
+  ypos 627
+ }
+set NFrom_C_View_91 [stack 0]
+push $NR_View
+ Dot {
+  label "  reference view"
+  note_font_size 14
+  hide_input true
+  name From_R_View_92
+  xpos 13515
+  ypos 627
+ }
+set NFrom_R_View_92 [stack 0]
+push $NFrom_R_View_92
+ Dot {
+  name Dot96
+  xpos 13515
+  ypos 691
+ }
+set NDot96 [stack 0]
+push $NC_View
+ Dot {
+  label "  comp view"
+  note_font_size 14
+  hide_input true
+  name From_C_View_93
+  xpos 14070
+  ypos 499
+ }
+set NFrom_C_View_93 [stack 0]
+push $NR_View
+ Dot {
+  label "  reference view"
+  note_font_size 14
+  hide_input true
+  name From_R_View_94
+  xpos 13885
+  ypos 499
+ }
+set NFrom_R_View_94 [stack 0]
+push $NFrom_R_View_94
+ Dot {
+  name Dot95
+  xpos 13885
+  ypos 563
+ }
+set NDot95 [stack 0]
+push $NDot95
+push $NFrom_C_View_93
+ Merge2 {
+  inputs 2
+  operation plus
+  name WipeArea
+  xpos 14036
+  ypos 560
+ }
+set NWipeArea [stack 0]
+push $NWipeArea
+ Expression {
+  temp_name0 edge
+  temp_expr0 "parent.tcWipe * input.width"
+  temp_name1 full
+  temp_expr1 "parent.tcShowRef"
+  expr0 "0"
+  expr1 "0"
+  expr2 "0"
+  expr3 "full || (edge > 0 && x < edge)"
+  channel3 alpha
+  name WipeMask
+  xpos 14036
+  ypos 624
+ }
+set NWipeMask [stack 0]
+push $NWipeMask
+ Dot {
+  name Dot97
+  xpos 14070
+  ypos 691
+ }
+set NDot97 [stack 0]
+push $NDot97
+push $NDot96
+push $NFrom_C_View_91
+ Keymix {
+  inputs 3
+  name Wipe
+  xpos 13666
+  ypos 688
+ }
+set NWipe [stack 0]
+push $NTrunk_C14
+ Dot {
+  tile_color 0x3a7fd5ff
+  name Trunk_C15
+  xpos 13330
+  ypos 221
+ }
+set NTrunk_C15 [stack 0]
+push $NTrunk_C15
+ Dot {
+  label "  comp, clean"
+  note_font_size 14
+  tile_color 0x3a7fd5ff
+  name From_C_Clean_98
+  xpos 13330
+  ypos 627
+ }
+set NFrom_C_Clean_98 [stack 0]
+push $NTrunk_R14
+ Dot {
+  tile_color 0xc9b04aff
+  name Trunk_R15
+  xpos 13145
+  ypos 285
+ }
+set NTrunk_R15 [stack 0]
+push $NTrunk_R15
+ Dot {
+  label "  reference, clean"
+  note_font_size 14
+  tile_color 0xc9b04aff
+  name From_R_Clean_99
+  xpos 13145
+  ypos 627
+ }
+set NFrom_R_Clean_99 [stack 0]
+push $NFrom_R_Clean_99
+ Dot {
+  name Dot100
+  xpos 13145
+  ypos 691
+ }
+set NDot100 [stack 0]
+push $NDot100
+push $NFrom_C_Clean_98
+ MergeExpression {
+  inputs 2
+  temp_name0 amt
+  temp_expr0 "parent.tcDiffGain"
+  temp_name1 t
+  temp_expr1 "parent.tcDiffThresh"
+  temp_name2 solo
+  temp_expr2 "parent.tcDiffMatte"
+  expr0 "solo ? (max(abs(Br - Ar), max(abs(Bg - Ag), abs(Bb - Ab))) > t ? 1 : 0) : abs(Br - Ar) * amt"
+  expr1 "solo ? (max(abs(Br - Ar), max(abs(Bg - Ag), abs(Bb - Ab))) > t ? 1 : 0) : abs(Bg - Ag) * amt"
+  expr2 "solo ? (max(abs(Br - Ar), max(abs(Bg - Ag), abs(Bb - Ab))) > t ? 1 : 0) : abs(Bb - Ab) * amt"
+  name Diff
+  xpos 13296
+  ypos 688
+ }
+set NDiff [stack 0]
+push $NDiff
+ Dot {
+  name Dot102
+  xpos 13330
+  ypos 755
+ }
+set NDot102 [stack 0]
+push $NTrunk_C15
+ Dot {
+  tile_color 0x3a7fd5ff
+  name Trunk_C16
+  xpos 14255
+  ypos 221
+ }
+set NTrunk_C16 [stack 0]
+push $NTrunk_C16
+ Dot {
+  label "  comp, clean"
+  note_font_size 14
+  tile_color 0x3a7fd5ff
+  name From_C_Clean_101
+  xpos 14255
+  ypos 563
+ }
+set NFrom_C_Clean_101 [stack 0]
+push $NFrom_C_Clean_101
+ Grade {
+  white 0.25
+  black_clamp false
+  name ReportDim
+  xpos 14221
+  ypos 624
+ }
+set NReportDim [stack 0]
+push $NReportDim
+ Text2 {
+  font_size_toolbar 100
+  font_width_toolbar 100
+  font_height_toolbar 100
+  message "COMP  \[format %.0f \[value CompSize.cw]] x \[format %.0f \[value CompSize.ch]]\nREFERENCE  \[expr \{\[value CompSize.hasRef] ? \"\[format %.0f \[value RefSize.rw]] x \[format %.0f \[value RefSize.rh]]\" : \"not connected\"\}]\nFormat match:  \[expr \{!\[value CompSize.hasRef] ? \"no reference\" : (\[value CompSize.cw] == \[value RefSize.rw] && \[value CompSize.ch] == \[value RefSize.rh] ? \"OK\" : \"CHECK\")\}]\n\nBBOX  \[format %.0f \[value CompSize.bx]], \[format %.0f \[value CompSize.by]]  to  \[format %.0f \[value CompSize.br]], \[format %.0f \[value CompSize.bt]]\nOutside format by:  \[format %.0f \[value CompSize.over]] px   \[expr \{\[value CompSize.over] > \[value parent.tcBBoxAllow] ? \"CHECK\" : \"OK\"\}]"
+  box {0 0 {input.width} {input.height}}
+  xjustify center
+  yjustify center
+  global_font_scale {{"input.width / 1920 * 0.5"}}
+  font {{ Arial : Regular : arial.ttf : 0 }}
+  autofit_bbox false
+  cursor_initialised true
+  name Report
+  xpos 14221
+  ypos 688
+ }
+set NReport [stack 0]
+push $NReport
+ Dot {
+  name Dot103
+  xpos 14255
+  ypos 755
+ }
+set NDot103 [stack 0]
+push $NDot103
+push $NDot102
+push $NWipe
+ Switch {
+  inputs 3
+  which {{"parent.tcView < 6 ? 0 : parent.tcView - 5"}}
+  name Mode
+  xpos 13666
+  ypos 752
+ }
+set NMode [stack 0]
+push $NMode
+ Crop {
+  box {{"CompSize.hasRef ? min(CompSize.bx, RefSize.bx) : CompSize.bx"} {"CompSize.hasRef ? min(CompSize.by, RefSize.by) : CompSize.by"} {"CompSize.hasRef ? max(CompSize.br, RefSize.br) : CompSize.br"} {"CompSize.hasRef ? max(CompSize.bt, RefSize.bt) : CompSize.bt"}}
+  crop false
+  name KeepBBox
+  xpos 13666
+  ypos 816
+ }
+set NKeepBBox [stack 0]
+push $NC_In
+ Dot {
+  label "  COMP"
+  note_font_size 14
+  hide_input true
+  name From_C_In_104
+  xpos 12960
+  ypos 819
+ }
+set NFrom_C_In_104 [stack 0]
+push $NFrom_C_In_104
+ Dot {
+  name Dot105
+  xpos 12960
+  ypos 883
+ }
+set NDot105 [stack 0]
+push $NDot105
+push $NKeepBBox
+ Switch {
+  inputs 2
+  which {{"parent.tcFarm && !\$gui"}}
+  name FarmGuard
+  xpos 13666
+  ypos 880
+ }
+set NFarmGuard [stack 0]
+push $NFarmGuard
+ Output {
+  name Output1
+  xpos 13666
+  ypos 944
+ }
+set NOutput1 [stack 0]
+push $NC_Report
+ Dot {
+  label "  NEW PROBLEMS"
+  note_font_size 14
+  hide_input true
+  name From_C_Report_108
+  xpos 15061
+  ypos 499
+ }
+set NFrom_C_Report_108 [stack 0]
+push $NFrom_C_Report_108
+ CurveTool {
+  operation "Avg Intensities"
+  channels rgba
+  ROI {0 0 {width} {height}}
+  name ScanPixels
+  xpos 15027
+  ypos 560
+ }
+set NScanPixels [stack 0]
+push $NC_GrainFlag
+ Dot {
+  label "  grain result"
+  note_font_size 14
+  hide_input true
+  name From_C_GrainFlag_109
+  xpos 15671
+  ypos 499
+ }
+set NFrom_C_GrainFlag_109 [stack 0]
+push $NC_Lost
+ Dot {
+  label "  lost highlights"
+  note_font_size 14
+  hide_input true
+  name From_C_Lost_110
+  xpos 15486
+  ypos 499
+ }
+set NFrom_C_Lost_110 [stack 0]
+push $NFrom_C_Lost_110
+ Dot {
+  name Dot111
+  xpos 15486
+  ypos 563
+ }
+set NDot111 [stack 0]
+push $NDot111
+push $NFrom_C_GrainFlag_109
+ MergeExpression {
+  inputs 2
+  expr0 "Br"
+  expr1 "Bg"
+  expr2 "Ar"
+  expr3 "0"
+  channel3 alpha
+  name ScanMixA
+  xpos 15637
+  ypos 560
+ }
+set NScanMixA [stack 0]
+push $NC_Hot
+ Dot {
+  label "  new brights"
+  note_font_size 14
+  hide_input true
+  name From_C_Hot_112
+  xpos 15301
+  ypos 563
+ }
+set NFrom_C_Hot_112 [stack 0]
+push $NFrom_C_Hot_112
+ Dot {
+  name Dot113
+  xpos 15301
+  ypos 627
+ }
+set NDot113 [stack 0]
+push $NDot113
+push $NScanMixA
+ MergeExpression {
+  inputs 2
+  expr0 "Br"
+  expr1 "Bg"
+  expr2 "Bb"
+  expr3 "Ar >= parent.tcBand1 ? 1 : 0"
+  channel3 alpha
+  name ScanMixB
+  xpos 15637
+  ypos 624
+ }
+set NScanMixB [stack 0]
+push $NScanMixB
+ CurveTool {
+  operation "Avg Intensities"
+  channels rgba
+  ROI {0 0 {width} {height}}
+  name ScanLook
+  xpos 15637
+  ypos 688
+ }
+set NScanLook [stack 0]
+push $NTrunk_C16
+ Dot {
+  tile_color 0x3a7fd5ff
+  name Trunk_C17
+  xpos 16282
+  ypos 221
+ }
+set NTrunk_C17 [stack 0]
+push $NTrunk_C17
+ Dot {
+  tile_color 0x3a7fd5ff
+  name Trunk_C18
+  xpos 16837
+  ypos 221
+ }
+set NTrunk_C18 [stack 0]
+push $NTrunk_C18
+ Dot {
+  tile_color 0x3a7fd5ff
+  name Trunk_C19
+  xpos 17022
+  ypos 221
+ }
+set NTrunk_C19 [stack 0]
+push $NTrunk_C19
+ Dot {
+  label "  comp, clean"
+  note_font_size 14
+  tile_color 0x3a7fd5ff
+  name From_C_Clean_114
+  xpos 17022
+  ypos 563
+ }
+set NFrom_C_Clean_114 [stack 0]
+push $NTrunk_C18
+ Dot {
+  label "  comp, clean"
+  note_font_size 14
+  tile_color 0x3a7fd5ff
+  name From_C_Clean_115
+  xpos 16837
+  ypos 499
+ }
+set NFrom_C_Clean_115 [stack 0]
+push $NFrom_C_Clean_115
+ TimeOffset {
+  time_offset 1
+  name C_Prev
+  xpos 16803
+  ypos 560
+ }
+set NC_Prev [stack 0]
+push $NC_Prev
+ Dot {
+  name Dot116
+  xpos 16837
+  ypos 627
+ }
+set NDot116 [stack 0]
+push $NDot116
+push $NFrom_C_Clean_114
+ MergeExpression {
+  inputs 2
+  expr0 "0"
+  expr1 "max(abs(Br - Ar), max(abs(Bg - Ag), abs(Bb - Ab))) > 0 ? 1 : 0"
+  expr2 "0"
+  expr3 "0"
+  channel3 alpha
+  name C_Moves
+  xpos 16988
+  ypos 624
+ }
+set NC_Moves [stack 0]
+push $NTrunk_R15
+ Dot {
+  tile_color 0xc9b04aff
+  name Trunk_R16
+  xpos 16097
+  ypos 285
+ }
+set NTrunk_R16 [stack 0]
+push $NTrunk_R16
+ Dot {
+  tile_color 0xc9b04aff
+  name Trunk_R17
+  xpos 16467
+  ypos 285
+ }
+set NTrunk_R17 [stack 0]
+push $NTrunk_R17
+ Dot {
+  tile_color 0xc9b04aff
+  name Trunk_R18
+  xpos 16652
+  ypos 285
+ }
+set NTrunk_R18 [stack 0]
+push $NTrunk_R18
+ Dot {
+  label "  reference, clean"
+  note_font_size 14
+  tile_color 0xc9b04aff
+  name From_R_Clean_117
+  xpos 16652
+  ypos 563
+ }
+set NFrom_R_Clean_117 [stack 0]
+push $NTrunk_R17
+ Dot {
+  label "  reference, clean"
+  note_font_size 14
+  tile_color 0xc9b04aff
+  name From_R_Clean_118
+  xpos 16467
+  ypos 499
+ }
+set NFrom_R_Clean_118 [stack 0]
+push $NFrom_R_Clean_118
+ TimeOffset {
+  time_offset 1
+  name R_Prev
+  xpos 16433
+  ypos 560
+ }
+set NR_Prev [stack 0]
+push $NR_Prev
+ Dot {
+  name Dot119
+  xpos 16467
+  ypos 627
+ }
+set NDot119 [stack 0]
+push $NDot119
+push $NFrom_R_Clean_117
+ MergeExpression {
+  inputs 2
+  expr0 "0"
+  expr1 "0"
+  expr2 "max(abs(Br - Ar), max(abs(Bg - Ag), abs(Bb - Ab))) > 0 ? 1 : 0"
+  expr3 "0"
+  channel3 alpha
+  name R_Moves
+  xpos 16618
+  ypos 624
+ }
+set NR_Moves [stack 0]
+push $NR_Moves
+ Dot {
+  name Dot120
+  xpos 16652
+  ypos 691
+ }
+set NDot120 [stack 0]
+push $NDot120
+push $NC_Moves
+ Merge2 {
+  inputs 2
+  operation plus
+  name ScanMixC
+  xpos 16988
+  ypos 688
+ }
+set NScanMixC [stack 0]
+push $NTrunk_C17
+ Dot {
+  label "  comp, clean"
+  note_font_size 14
+  tile_color 0x3a7fd5ff
+  name From_C_Clean_121
+  xpos 16282
+  ypos 627
+ }
+set NFrom_C_Clean_121 [stack 0]
+push $NTrunk_R16
+ Dot {
+  label "  reference, clean"
+  note_font_size 14
+  tile_color 0xc9b04aff
+  name From_R_Clean_122
+  xpos 16097
+  ypos 627
+ }
+set NFrom_R_Clean_122 [stack 0]
+push $NFrom_R_Clean_122
+ Dot {
+  name Dot123
+  xpos 16097
+  ypos 691
+ }
+set NDot123 [stack 0]
+push $NDot123
+push $NFrom_C_Clean_121
+ MergeExpression {
+  inputs 2
+  expr0 "hasRef && (max(abs(Br - Ar), max(abs(Bg - Ag), abs(Bb - Ab))) > parent.tcDiffThresh) ? 1 : 0"
+  expr1 "0"
+  expr2 "0"
+  expr3 "0"
+  channel3 alpha
+  name RefDiffers
+  xpos 16248
+  ypos 688
+  addUserKnob {20 User}
+  addUserKnob {6 hasRef l "reference connected"}
+  hasRef {{"parent.tcRef == 0 ? \[exists parent.input1] : \[exists parent.input2]"}}
+ }
+set NRefDiffers [stack 0]
+push $NRefDiffers
+ Dot {
+  name Dot124
+  xpos 16282
+  ypos 755
+ }
+set NDot124 [stack 0]
+push $NDot124
+push $NScanMixC
+ Merge2 {
+  inputs 2
+  operation plus
+  name ScanMixD
+  xpos 16988
+  ypos 752
+ }
+set NScanMixD [stack 0]
+push $NC_GrainFlag
+ Dot {
+  label "  grain result"
+  note_font_size 14
+  hide_input true
+  name From_C_GrainFlag_125
+  xpos 15912
+  ypos 755
+ }
+set NFrom_C_GrainFlag_125 [stack 0]
+push $NFrom_C_GrainFlag_125
+ Dot {
+  name Dot126
+  xpos 15912
+  ypos 819
+ }
+set NDot126 [stack 0]
+push $NDot126
+push $NScanMixD
+ MergeExpression {
+  inputs 2
+  expr0 "Br"
+  expr1 "Bg"
+  expr2 "Bb"
+  expr3 "Ab"
+  channel3 alpha
+  name ScanMixE
+  xpos 16988
+  ypos 816
+ }
+set NScanMixE [stack 0]
+push $NScanMixE
+ CurveTool {
+  operation "Avg Intensities"
+  channels rgba
+  ROI {0 0 {width} {height}}
+  name ScanFrames
+  xpos 16988
+  ypos 880
+ }
+set NScanFrames [stack 0]
+push $NC_Average
+ Dot {
+  label "  comp average"
+  note_font_size 14
+  hide_input true
+  name From_C_Average_127
+  xpos 17347
+  ypos 499
+ }
+set NFrom_C_Average_127 [stack 0]
+push $NFrom_C_Average_127
+ Expression {
+  temp_name0 L
+  temp_expr0 "r * 0.2126 + g * 0.7152 + b * 0.0722"
+  expr0 "L < 0.001 ? 1 : 0"
+  expr1 "L >= 0.001 && L < 0.003 ? 1 : 0"
+  expr2 "L >= 0.003 && L < 0.008 ? 1 : 0"
+  expr3 "L >= 0.008 && L < 0.03 ? 1 : 0"
+  channel3 alpha
+  name C_DarkZones
+  xpos 17313
+  ypos 560
+ }
+set NC_DarkZones [stack 0]
+push $NC_DarkZones
+ CurveTool {
+  operation "Avg Intensities"
+  channels rgba
+  ROI {0 0 {width} {height}}
+  name ScanZonesC
+  xpos 17313
+  ypos 624
+ }
+set NScanZonesC [stack 0]
+push $NC_DarkZones
+ Dot {
+  label "  comp dark zones"
+  note_font_size 14
+  hide_input true
+  name From_C_DarkZones_128
+  xpos 17772
+  ypos 563
+ }
+set NFrom_C_DarkZones_128 [stack 0]
+push $NTrunk_C19
+ Dot {
+  tile_color 0x3a7fd5ff
+  name Trunk_C20
+  xpos 17587
+  ypos 221
+ }
+set NTrunk_C20 [stack 0]
+push $NTrunk_C20
+ Dot {
+  label "  comp, clean"
+  note_font_size 14
+  tile_color 0x3a7fd5ff
+  name From_C_Clean_129
+  xpos 17587
+  ypos 499
+ }
+set NFrom_C_Clean_129 [stack 0]
+push $NFrom_C_Clean_129
+ Expression {
+  expr0 "((r < 0 ? 1 : 0) + (g < 0 ? 1 : 0) + (b < 0 ? 1 : 0)) / 3"
+  expr1 "(max(-r, 0) + max(-g, 0) + max(-b, 0)) / 3"
+  expr2 "0"
+  name C_NegAmount
+  xpos 17553
+  ypos 560
+ }
+set NC_NegAmount [stack 0]
+push $NC_NegAmount
+ Dot {
+  name Dot130
+  xpos 17587
+  ypos 627
+ }
+set NDot130 [stack 0]
+push $NDot130
+push $NFrom_C_DarkZones_128
+ MergeExpression {
+  inputs 2
+  expr0 "Br * Ar"
+  expr1 "Bg * Ar"
+  expr2 "Bb * Ar"
+  expr3 "Ba * Ar"
+  channel3 alpha
+  name C_NegCount
+  xpos 17738
+  ypos 624
+ }
+set NC_NegCount [stack 0]
+push $NC_NegCount
+ CurveTool {
+  operation "Avg Intensities"
+  channels rgba
+  ROI {0 0 {width} {height}}
+  name ScanCountC
+  xpos 17738
+  ypos 688
+ }
+set NScanCountC [stack 0]
+push $NC_DarkZones
+ Dot {
+  label "  comp dark zones"
+  note_font_size 14
+  hide_input true
+  name From_C_DarkZones_131
+  xpos 18198
+  ypos 499
+ }
+set NFrom_C_DarkZones_131 [stack 0]
+push $NC_NegAmount
+ Dot {
+  label "  comp negatives"
+  note_font_size 14
+  hide_input true
+  name From_C_NegAmount_132
+  xpos 18013
+  ypos 499
+ }
+set NFrom_C_NegAmount_132 [stack 0]
+push $NFrom_C_NegAmount_132
+ Dot {
+  name Dot133
+  xpos 18013
+  ypos 563
+ }
+set NDot133 [stack 0]
+push $NDot133
+push $NFrom_C_DarkZones_131
+ MergeExpression {
+  inputs 2
+  expr0 "Br * Ag"
+  expr1 "Bg * Ag"
+  expr2 "Bb * Ag"
+  expr3 "Ba * Ag"
+  channel3 alpha
+  name C_NegDepth
+  xpos 18164
+  ypos 560
+ }
+set NC_NegDepth [stack 0]
+push $NC_NegDepth
+ CurveTool {
+  operation "Avg Intensities"
+  channels rgba
+  ROI {0 0 {width} {height}}
+  name ScanDepthC
+  xpos 18164
+  ypos 624
+ }
+set NScanDepthC [stack 0]
+push $NR_Average
+ Dot {
+  label "  reference average"
+  note_font_size 14
+  hide_input true
+  name From_R_Average_134
+  xpos 18438
+  ypos 499
+ }
+set NFrom_R_Average_134 [stack 0]
+push $NFrom_R_Average_134
+ Expression {
+  temp_name0 L
+  temp_expr0 "r * 0.2126 + g * 0.7152 + b * 0.0722"
+  expr0 "L < 0.001 ? 1 : 0"
+  expr1 "L >= 0.001 && L < 0.003 ? 1 : 0"
+  expr2 "L >= 0.003 && L < 0.008 ? 1 : 0"
+  expr3 "L >= 0.008 && L < 0.03 ? 1 : 0"
+  channel3 alpha
+  name R_DarkZones
+  xpos 18404
+  ypos 560
+ }
+set NR_DarkZones [stack 0]
+push $NR_DarkZones
+ CurveTool {
+  operation "Avg Intensities"
+  channels rgba
+  ROI {0 0 {width} {height}}
+  name ScanZonesR
+  xpos 18404
+  ypos 624
+ }
+set NScanZonesR [stack 0]
+push $NR_DarkZones
+ Dot {
+  label "  ref dark zones"
+  note_font_size 14
+  hide_input true
+  name From_R_DarkZones_135
+  xpos 18864
+  ypos 563
+ }
+set NFrom_R_DarkZones_135 [stack 0]
+push $NTrunk_R18
+ Dot {
+  tile_color 0xc9b04aff
+  name Trunk_R19
+  xpos 18679
+  ypos 285
+ }
+set NTrunk_R19 [stack 0]
+push $NTrunk_R19
+ Dot {
+  label "  reference, clean"
+  note_font_size 14
+  tile_color 0xc9b04aff
+  name From_R_Clean_136
+  xpos 18679
+  ypos 499
+ }
+set NFrom_R_Clean_136 [stack 0]
+push $NFrom_R_Clean_136
+ Expression {
+  expr0 "((r < 0 ? 1 : 0) + (g < 0 ? 1 : 0) + (b < 0 ? 1 : 0)) / 3"
+  expr1 "(max(-r, 0) + max(-g, 0) + max(-b, 0)) / 3"
+  expr2 "0"
+  name R_NegAmount
+  xpos 18645
+  ypos 560
+ }
+set NR_NegAmount [stack 0]
+push $NR_NegAmount
+ Dot {
+  name Dot137
+  xpos 18679
+  ypos 627
+ }
+set NDot137 [stack 0]
+push $NDot137
+push $NFrom_R_DarkZones_135
+ MergeExpression {
+  inputs 2
+  expr0 "Br * Ar"
+  expr1 "Bg * Ar"
+  expr2 "Bb * Ar"
+  expr3 "Ba * Ar"
+  channel3 alpha
+  name R_NegCount
+  xpos 18830
+  ypos 624
+ }
+set NR_NegCount [stack 0]
+push $NR_NegCount
+ CurveTool {
+  operation "Avg Intensities"
+  channels rgba
+  ROI {0 0 {width} {height}}
+  name ScanCountR
+  xpos 18830
+  ypos 688
+ }
+set NScanCountR [stack 0]
+push $NR_DarkZones
+ Dot {
+  label "  ref dark zones"
+  note_font_size 14
+  hide_input true
+  name From_R_DarkZones_138
+  xpos 19289
+  ypos 499
+ }
+set NFrom_R_DarkZones_138 [stack 0]
+push $NR_NegAmount
+ Dot {
+  label "  ref negatives"
+  note_font_size 14
+  hide_input true
+  name From_R_NegAmount_139
+  xpos 19104
+  ypos 499
+ }
+set NFrom_R_NegAmount_139 [stack 0]
+push $NFrom_R_NegAmount_139
+ Dot {
+  name Dot140
+  xpos 19104
+  ypos 563
+ }
+set NDot140 [stack 0]
+push $NDot140
+push $NFrom_R_DarkZones_138
+ MergeExpression {
+  inputs 2
+  expr0 "Br * Ag"
+  expr1 "Bg * Ag"
+  expr2 "Bb * Ag"
+  expr3 "Ba * Ag"
+  channel3 alpha
+  name R_NegDepth
+  xpos 19255
+  ypos 560
+ }
+set NR_NegDepth [stack 0]
+push $NR_NegDepth
+ CurveTool {
+  operation "Avg Intensities"
+  channels rgba
+  ROI {0 0 {width} {height}}
+  name ScanDepthR
+  xpos 19255
+  ypos 624
+ }
+set NScanDepthR [stack 0]
+end_group
