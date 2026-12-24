@@ -1,22 +1,47 @@
-CBB_Crucible v1.4.2
+CBB_Crucible v1.4.3
 CBB tools, by Mark Gordon
 
 Compares a comp with its lineup, or with the last approved version, and
 marks technical problems. Built from stock Nuke nodes. Works offline.
 For Nuke 17 and above.
+Crucible guide.pdf explains it with pictures.
 
 
 QUICK START
+
   Drag CBB_Crucible.nk into the node graph, or paste its text there.
 
+
 INSTALL IN THE MENU
-  1. Copy the CBB_Crucible folder into your .nuke folder.
-  2. Add this line to .nuke/init.py (create the file if needed):
+
+  1. Unzip the download.
+
+  2. Open your .nuke folder.
+     Windows:     press Windows + R, enter %USERPROFILE%\.nuke
+     Mac, Linux:  ~/.nuke
+
+  3. Copy the CBB_Crucible folder into .nuke.
+     If there is one CBB_Crucible folder inside another, copy the inner one.
+
+  4. Open init.py in .nuke, or make a new text file with that name.
+     In Notepad, set Save as type to All files when you save.
+
+  5. Add these lines, and leave anything else in the file as it is.
+
+         import nuke
          nuke.pluginAddPath("./CBB_Crucible")
-  3. Restart Nuke. It is under CBB in the node toolbar, or press Tab and
-     type "crucible" or "qc".
+
+  6. Restart Nuke. Look under CBB in the node toolbar,
+     or press Tab and type "crucible" or "qc".
+
+  Nothing there? Check that .nuke contains both of these:
+
+         init.py
+         CBB_Crucible/menu.py
+
 
 QC PANEL
+
   Press Open QC panel on the node, then Scan shot. It lists every check as
   Pass, Review, Fail or Skipped, with the frames. Click a row to see it in
   the Viewer. Click the bar at the bottom to jump to a frame.
@@ -28,12 +53,16 @@ QC PANEL
   reference. "Every 10" gives a quick look at a long shot.
   The panel needs the installed folder. The node works without it.
 
+
 INPUTS
+
   comp       the version you are checking
-  lineup     the v0 / plate
+  lineup     the v0: the plate with retime and repo applied
   approved   the last approved version (optional)
 
+
 VIEWS
+
   Comp         untouched
   Grain        boosted; red tint = noisier than reference, blue = cleaner
   Clamped      red = clamped or flat, at any brightness, magenta = NaN or inf,
@@ -44,11 +73,15 @@ VIEWS
   Difference   comp minus reference, with gain
   Format       resolution and bounding box
 
+
 NEW PROBLEMS ONLY
+
   On by default. Hides anything the reference already has, so negatives,
   clipping and hot highlights that came with the plate are not reported.
 
+
 NEGATIVE PIXELS
+
   Camera noise dips below 0 in the shadows, so negatives alone are not a
   fault. Crucible asks two things:
   - Was it pushed there? Noise averages out to 0 or above. If the local
@@ -57,7 +90,9 @@ NEGATIVE PIXELS
     comp and plate go negative at the same brightness. Too many, too deep
     or too few are all reported.
 
+
 KNOWN LIMITS
+
   - Yellow means review, not fail. Covering a bright window with a
     darker element on purpose will also turn yellow.
   - Grain tint needs an area of roughly 50 px or more. Over heavy texture
@@ -73,6 +108,12 @@ KNOWN LIMITS
 
 
 CHANGES
+
+  v1.4.3  Adds an illustrated guide.
+          The panel now scans in Nuke Indie. It used to stop at that
+          licence's 10-node limit.
+          The panel follows the View menu when you change it on the node.
+          The Format view shows the reference size instead of raw code.
   v1.4.2  Fixes the KeepBBox errors printed when a node is created.
   v1.4.1  The panel notices changes, never reuses an old measurement, and
           has Live and Reset.

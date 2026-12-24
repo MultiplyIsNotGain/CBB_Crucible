@@ -26,6 +26,21 @@ LIMITS = {"nan": (0, 0), "clamp": (0, 0.0001), "neg": (0.0001, 0.0025), "clip": 
 
 # ---------------------------------------------------------------- scanning
 
+# Nuke Indie and Non-commercial let Python hold only 10 node objects per session, and a scan
+# needs 11 nodes inside the group. Reading them by name doesn't use up that allowance.
+
+def path_of(node):
+    return "root." + node.fullName()
+
+
+def exists(path):
+    return str(nuke.tcl("exists " + path)) == "1"
+
+
+def read(path, frame):
+    return float(nuke.tcl("value %s %s" % (path, frame)))
+
+
 class StaleError(Exception):
     """Nuke ran the measurement but handed back no new number."""
 
@@ -37,6 +52,7 @@ SETTINGS = ("tcRef", "tcNew", "tcClampMin", "tcLost", "tcGrainTol", "tcNegFloor"
 def fingerprint(node):
     """Everything a result depends on: (settings and connections, picture). Changes when they do."""
     setup, picture = [], []
+    path = path_of(node)
     for k in SETTINGS:
         try:
             setup.append(node[k].value())
@@ -44,8 +60,9 @@ def fingerprint(node):
             setup.append(None)
     for i in range(3):
         try:
-            source = node.input(i)
-            setup.append(source.fullName() if source else None)
+            linked = exists("%s.input%d" % (path, i))
+            setup.append(nuke.tcl("value %s.input%d.name" % (path, i)) if linked else None)
+            source = node.input(i) if linked else None
             if source:
                 picture.append(tuple(source.opHashes()))
         except Exception:
@@ -55,18 +72,22 @@ def fingerprint(node):
 
 def reload_sources(node, limit=400):
     """Reload every Read above the node, so files rendered again under the same name are picked up."""
-    todo, seen, count = [node], set(), 0
+    above = path_of(node).rpartition(".")[0]
+    todo, seen, count = [path_of(node)], set(), 0
     while todo and len(seen) < limit:
-        n = todo.pop()
+        path = todo.pop()
+        if path in seen:
+            continue
+        seen.add(path)
         try:
-            name = n.fullName()
-            if name in seen:
-                continue
-            seen.add(name)
-            if n.Class() == "Read":
-                n["reload"].execute()
-                count += 1
-            todo.extend(x for x in (n.input(i) for i in range(n.inputs())) if x)
+            if nuke.tcl("class " + path) == "Read":
+                source = nuke.toNode(path[len("root."):])
+                if source:
+                    source["reload"].execute()
+                    count += 1
+            for i in range(int(nuke.tcl("inputs " + path))):
+                if exists("%s.input%d" % (path, i)):
+                    todo.append("%s.%s" % (above, nuke.tcl("value %s.input%d.name" % (path, i))))
         except Exception:
             continue
     return count
@@ -79,35 +100,32 @@ def is_crucible(node):
 def scan_frame(node, frame):
     """Measure one frame. Returns a dict of fractions, or {'error': text}."""
     row = {"frame": frame}
+    path = path_of(node)
     try:
-        with node:
-            for name, keys in (("ScanPixels", ("clamp", "clip", "neg", "nan")),
-                               ("ScanLook", ("noisy", "clean", "lost", "hot")),
-                               ("ScanFrames", ("changed", "moves", "refmoves", "measured")),
-                               ("ScanZonesC", ("ca0", "ca1", "ca2", "ca3")), ("ScanCountC", ("cn0", "cn1", "cn2", "cn3")),
-                               ("ScanDepthC", ("cd0", "cd1", "cd2", "cd3")), ("ScanZonesR", ("ra0", "ra1", "ra2", "ra3")),
-                               ("ScanCountR", ("rn0", "rn1", "rn2", "rn3")), ("ScanDepthR", ("rd0", "rd1", "rd2", "rd3"))):
-                tool = node.node(name)
-                data = tool["intensitydata"]
-                # Wipe the last answer first. These averages are never negative, so if -1 is
-                # still there afterwards, nothing was measured and the old number is not reused.
-                data.clearAnimated()
-                for i in range(4):
-                    data.setValue(-1, i)
-                nuke.execute(tool, frame, frame)
-                values = [float(data.getValueAt(frame, i)) for i in range(4)]
-                data.clearAnimated()
-                if -1.0 in values:
-                    raise StaleError(name)
-                for key, value in zip(keys, values):
-                    row[key] = max(value, 0.0)
-            info = node.node("CompSize") or node.node("Info")  # called Info before v1.4.2
-            ref = node.node("RefSize") or node.node("InfoRef")
-            get = lambda n, k: float(n[k].getValueAt(frame))
-            row["over"] = get(info, "over")
-            row["size"] = (int(get(info, "cw")), int(get(info, "ch")))
-            row["refsize"] = (int(get(ref, "rw")), int(get(ref, "rh")))
-            row["hasref"] = bool(get(info, "hasRef"))
+        for name, keys in (("ScanPixels", ("clamp", "clip", "neg", "nan")),
+                           ("ScanLook", ("noisy", "clean", "lost", "hot")),
+                           ("ScanFrames", ("changed", "moves", "refmoves", "measured")),
+                           ("ScanZonesC", ("ca0", "ca1", "ca2", "ca3")), ("ScanCountC", ("cn0", "cn1", "cn2", "cn3")),
+                           ("ScanDepthC", ("cd0", "cd1", "cd2", "cd3")), ("ScanZonesR", ("ra0", "ra1", "ra2", "ra3")),
+                           ("ScanCountR", ("rn0", "rn1", "rn2", "rn3")), ("ScanDepthR", ("rd0", "rd1", "rd2", "rd3"))):
+            data = "%s.%s.intensitydata" % (path, name)
+            # Wipe the last answer first. These averages are never negative, so if -1 is
+            # still there afterwards, nothing was measured and the old number is not reused.
+            nuke.tcl("knob %s {-1 -1 -1 -1}" % data)
+            nuke.execute("%s.%s" % (path, name), frame, frame)
+            values = [read("%s.%d" % (data, i), frame) for i in range(4)]
+            nuke.tcl("knob %s {0 0 0 0}" % data)
+            if -1.0 in values:
+                raise StaleError(name)
+            for key, value in zip(keys, values):
+                row[key] = max(value, 0.0)
+        # called Info and InfoRef before v1.4.2
+        info = path + (".CompSize" if exists(path + ".CompSize") else ".Info")
+        ref = path + (".RefSize" if exists(path + ".RefSize") else ".InfoRef")
+        row["over"] = read(info + ".over", frame)
+        row["size"] = (int(read(info + ".cw", frame)), int(read(info + ".ch", frame)))
+        row["refsize"] = (int(read(ref + ".rw", frame)), int(read(ref + ".rh", frame)))
+        row["hasref"] = bool(read(info + ".hasRef", frame))
     except RuntimeError as err:
         if "cancel" in str(err).lower() or "abort" in str(err).lower():
             raise
@@ -390,6 +408,7 @@ class CruciblePanel(QtWidgets.QWidget):
         self.setStyleSheet(STYLE)
         self.setWindowTitle("CBB Crucible")
         self.name, self.results, self.busy, self.stop = None, [], False, False
+        self.held, self.lit = None, None
         main = QtWidgets.QVBoxLayout(self)
         main.setContentsMargins(18, 16, 18, 14)
         main.setSpacing(10)
@@ -469,7 +488,7 @@ class CruciblePanel(QtWidgets.QWidget):
         self.time.hide()
         main.addWidget(self.time)
         foot = QtWidgets.QHBoxLayout()
-        foot.addWidget(self.dim("CBB Crucible v1.4.2"))
+        foot.addWidget(self.dim("CBB Crucible v1.4.3"))
         foot.addStretch(1)
         copy = QtWidgets.QPushButton("Copy report")
         copy.clicked.connect(self.copy)
@@ -526,9 +545,15 @@ class CruciblePanel(QtWidgets.QWidget):
     # talking to the node
     def node(self, quiet=False):
         n = nuke.toNode(self.name) if self.name else None
+        if n is None and self.held is not None:
+            # Indie and Non-commercial stop handing out nodes after 10, so use the one we have
+            try:
+                n = self.held if exists("root." + self.held.fullName()) else None
+            except Exception:
+                n = None
         if not is_crucible(n):
             if not quiet:
-                self.say("No CBB_Crucible node. Select one and press Use selected node.")
+                self.say("No CBB_Crucible node. Select one and press Use selected.")
             return None
         return n
 
@@ -545,11 +570,13 @@ class CruciblePanel(QtWidgets.QWidget):
 
     def attach(self, node):
         if not is_crucible(node):
-            self.say("Select a CBB_Crucible node first.")
+            self.say("Select a CBB_Crucible node first." if not (nuke.env.get("indie") or nuke.env.get("nc")) else
+                     "Select a CBB_Crucible node first. If one is selected, this Nuke licence has used up "
+                     "its 10 nodes for Python. Save and restart Nuke.")
             return
         if self.busy:
             return
-        self.name = node.fullName()
+        self.name, self.held = node.fullName(), node
         self.set_range(node)
         self.clear()
         self.refresh()
@@ -609,6 +636,8 @@ class CruciblePanel(QtWidgets.QWidget):
             return
         now = (nuke.frame(),) + fingerprint(n)
         old, self.last = self.last, now
+        if self.shown(n) != self.lit:
+            self.refresh()              # the View menu was changed on the node itself
         if old is None:
             return
         moved = now[0] != old[0]
@@ -635,10 +664,15 @@ class CruciblePanel(QtWidgets.QWidget):
             effect.setOpacity(0.35 if on else 1.0)
             w.setGraphicsEffect(effect if on else None)
 
+    @staticmethod
+    def shown(n):
+        return int(n["tcView"].getValue()), int(n["tcRef"].getValue()), bool(n["tcShowRef"].value())
+
     def refresh(self):
         n = self.node(True)
         if not n:
             return
+        self.lit = self.shown(n)
         for i, b in enumerate(self.views):
             b.setChecked(i == int(n["tcView"].getValue()))
         for i, b in enumerate(self.refs):
@@ -681,7 +715,7 @@ class CruciblePanel(QtWidgets.QWidget):
         n = self.node()
         if not n or self.busy:
             return
-        if n.node("ScanZonesC") is None:
+        if not exists(path_of(n) + ".ScanZonesC"):
             self.say("This node is from an older version of Crucible. Make a new one and scan that.")
             return
         self.busy, self.stop = True, False

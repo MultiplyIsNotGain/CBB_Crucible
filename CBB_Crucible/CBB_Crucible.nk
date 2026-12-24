@@ -87,7 +87,7 @@ Group {
  tcFarm true
  addUserKnob {20 grpUtilEnd l endGroup n -1}
  addUserKnob {26 tcDiv2 l "" +STARTLINE}
- addUserKnob {26 tcCredit l "" +STARTLINE T "<b>CBB</b> Crucible v1.4.2   Mark Gordon"}
+ addUserKnob {26 tcCredit l "" +STARTLINE T "<b>CBB</b> Crucible v1.4.3   Mark Gordon"}
 }
  BackdropNode {
   inputs 0
@@ -2481,7 +2481,7 @@ push $NReportDim
   font_size_toolbar 100
   font_width_toolbar 100
   font_height_toolbar 100
-  message "COMP  \[format %.0f \[value CompSize.cw]] x \[format %.0f \[value CompSize.ch]]\nREFERENCE  \[expr \{\[value CompSize.hasRef] ? \"\[format %.0f \[value RefSize.rw]] x \[format %.0f \[value RefSize.rh]]\" : \"not connected\"\}]\nFormat match:  \[expr \{!\[value CompSize.hasRef] ? \"no reference\" : (\[value CompSize.cw] == \[value RefSize.rw] && \[value CompSize.ch] == \[value RefSize.rh] ? \"OK\" : \"CHECK\")\}]\n\nBBOX  \[format %.0f \[value CompSize.bx]], \[format %.0f \[value CompSize.by]]  to  \[format %.0f \[value CompSize.br]], \[format %.0f \[value CompSize.bt]]\nOutside format by:  \[format %.0f \[value CompSize.over]] px   \[expr \{\[value CompSize.over] > \[value parent.tcBBoxAllow] ? \"CHECK\" : \"OK\"\}]"
+  message "COMP  \[format %.0f \[value CompSize.cw]] x \[format %.0f \[value CompSize.ch]]\nREFERENCE  \[if \{\[value CompSize.hasRef]\} \{format \"%.0f x %.0f\" \[value RefSize.rw] \[value RefSize.rh]\} \{format \"not connected\"\}]\nFormat match:  \[expr \{!\[value CompSize.hasRef] ? \"no reference\" : (\[value CompSize.cw] == \[value RefSize.rw] && \[value CompSize.ch] == \[value RefSize.rh] ? \"OK\" : \"CHECK\")\}]\n\nBBOX  \[format %.0f \[value CompSize.bx]], \[format %.0f \[value CompSize.by]]  to  \[format %.0f \[value CompSize.br]], \[format %.0f \[value CompSize.bt]]\nOutside format by:  \[format %.0f \[value CompSize.over]] px   \[expr \{\[value CompSize.over] > \[value parent.tcBBoxAllow] ? \"CHECK\" : \"OK\"\}]"
   box {0 0 {input.width} {input.height}}
   xjustify center
   yjustify center
