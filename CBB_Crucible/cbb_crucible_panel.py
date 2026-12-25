@@ -131,8 +131,6 @@ def scan_frame(node, frame, matte_list=()):
         row["hasref"] = bool(read(info + ".hasRef", frame))
         if matte_list:
             row["mattes"] = mattes.scan(path, matte_list, frame)
-        elif matte_list is not None:
-            row["mattes"] = {"used": {}, "bad": {}, "over": 0.0}
     except RuntimeError as err:
         if "cancel" in str(err).lower() or "abort" in str(err).lower():
             raise
@@ -303,7 +301,7 @@ def judge(rows, new_only=True, allow_bbox=0, step=1, found=None):
             else:
                 add(PASS, "No repeated frames", 0)
     if found:
-        mattes.judge(good, found[0], found[1], found[2], add, (FAIL, REVIEW, PASS, SKIP), MATTES, percent)
+        mattes.judge(good, found, add, (REVIEW, PASS), MATTES, percent)
     order = [FAIL, REVIEW, PASS, SKIP]
     return sorted(res, key=lambda r: order.index(r["state"]))
 
@@ -577,45 +575,37 @@ class CruciblePanel(QtWidgets.QWidget):
         self.hint.setContentsMargins(92, 0, 0, 0)
         self.hint.hide()
         box.addWidget(self.hint)
-        self.folder = QtWidgets.QPushButton("Choose show folder")
-        self.folder.setToolTip("Only needed for a finished render. A comp made with CBB Mattes finds its own.")
-        self.folder.clicked.connect(self.choose_show)
-        self.add_row(box, "Show list", [self.folder])
-        self.matte_buttons, self.found, self.asked = [], ([], [], None), None
+        self.matte_buttons, self.found = [], None
         self.strip.hide()
         main.addWidget(self.strip)
 
     def look_for_mattes(self, n):
-        """Which mattes reach this node, and what the show's list says about them."""
+        """The mattes that reach this node."""
         path = path_of(n)
         if not exists(path + ".ScanMattes"):
-            return [], [], None
-        show = n["tcShow"].value() or mattes.find_show(path)
+            return []
         source = n.input(0) if exists(path + ".input0") else None
         # Indie stops handing out nodes after 10. The Crucible node itself still knows its layers.
         channels = source.channels() if source else n.channels() if exists(path + ".input0") else []
-        listed = mattes.load_list(show) if show else None
-        return mattes.find_mattes(channels, listed) + (listed,)
+        return mattes.find_mattes(channels)
 
     def fill_strip(self, n):
         found = self.look_for_mattes(n)
-        if found != self.asked:
-            self.found = self.asked = found
+        if found != self.found:
+            self.found = found
             for b in self.matte_buttons:
                 b.setParent(None)
                 b.deleteLater()
             self.matte_buttons = []
-            for i, (channel, name) in enumerate(found[0] + found[1]):
+            for i, (channel, name) in enumerate(found):
                 b = QtWidgets.QPushButton(name)
                 b.setCheckable(True)
                 b.channel = channel
-                b.setToolTip(channel + ("" if i < len(found[0]) else ", not on the show's list"))
+                b.setToolTip(channel)
                 b.clicked.connect(lambda _=False, c=channel: self.set_matte(c))
                 self.matte_grid.addWidget(b, i // 6, i % 6)
                 self.matte_buttons.append(b)
             self.strip.setVisible(bool(self.matte_buttons))
-            listed = found[2]
-            self.folder.setText("Choose show folder" if listed is None else "%d mattes on the list" % len(listed))
         now = self.matte(n)
         self.hint.setVisible(int(n["tcView"].getValue()) == MATTES)
         for b in self.matte_buttons:
@@ -649,18 +639,6 @@ class CruciblePanel(QtWidgets.QWidget):
         n = self.node()
         if n and self.matte_buttons:
             self.set_look((int(n["tcMatteLook"].getValue()) + by) % len(LOOKS))
-
-    def choose_show(self):
-        n = self.node()
-        if not n:
-            return
-        folder = QtWidgets.QFileDialog.getExistingDirectory(self, "Choose the show folder", n["tcShow"].value() or "")
-        if not folder:
-            return
-        if mattes.load_list(folder) is None:
-            self.say("There is no published matte list in that folder.")
-            return
-        self.set_knob("tcShow", folder.replace("\\", "/"))
 
     # talking to the node
     def node(self, quiet=False):
@@ -868,7 +846,7 @@ class CruciblePanel(QtWidgets.QWidget):
                 QtWidgets.QApplication.processEvents()
                 if self.stop:
                     break
-                rows.append(scan_frame(n, f, found[0] if found[0] or found[1] else None))
+                rows.append(scan_frame(n, f, found))
                 self.bar.setValue(i + 1)
         except RuntimeError:
             self.stop = True

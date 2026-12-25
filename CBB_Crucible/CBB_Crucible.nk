@@ -84,7 +84,6 @@ Group {
  tcMatteLook Grade
  addUserKnob {7 tcMatteStops l "Grade by" t "In stops." R -4 4}
  tcMatteStops 1.5
- addUserKnob {2 tcShow l "Show folder" t "The folder chosen in CBB_MatteSupervisor. Leave it empty to use the one the CBB Mattes nodes in this comp point at. Set it when you check a finished render."}
  addUserKnob {20 grpMatteEnd l endGroup n -1}
  addUserKnob {26 grpUtilLine l "" +STARTLINE}
  addUserKnob {20 grpUtil l "Utilities" n 1}
