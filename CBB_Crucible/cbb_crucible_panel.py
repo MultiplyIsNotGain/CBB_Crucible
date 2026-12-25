@@ -544,7 +544,7 @@ class CruciblePanel(QtWidgets.QWidget):
         self.time.hide()
         main.addWidget(self.time)
         foot = QtWidgets.QHBoxLayout()
-        foot.addWidget(self.dim("CBB Crucible v1.5 test"))
+        foot.addWidget(self.dim("CBB Crucible v1.5"))
         foot.addStretch(1)
         copy = QtWidgets.QPushButton("Copy report")
         copy.clicked.connect(self.copy)

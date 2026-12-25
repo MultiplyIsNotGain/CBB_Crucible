@@ -96,7 +96,7 @@ Group {
  tcFarm true
  addUserKnob {20 grpUtilEnd l endGroup n -1}
  addUserKnob {26 tcDiv2 l "" +STARTLINE}
- addUserKnob {26 tcCredit l "" +STARTLINE T "<b>CBB</b> Crucible v1.5 test   Mark Gordon"}
+ addUserKnob {26 tcCredit l "" +STARTLINE T "<b>CBB</b> Crucible v1.5   Mark Gordon"}
 }
  BackdropNode {
   inputs 0

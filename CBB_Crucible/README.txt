@@ -1,4 +1,4 @@
-CBB_Crucible v1.4.3
+CBB_Crucible v1.5
 CBB tools, by Mark Gordon
 
 Compares a comp with its lineup, or with the last approved version, and
@@ -49,8 +49,11 @@ QC PANEL
   inputs or settings change after a scan, the results fade and say OUT OF
   DATE. Reset clears the results and the memory cache and reloads the Reads,
   for when a file was rendered again under the same name.
-  Keys while the panel is active: 1 to 8 change the view, F flips to the
-  reference. "Every 10" gives a quick look at a long shot.
+  Wipe slides between the reference and the comp. Mark problem pixels turns
+  the coloured marks on and off.
+  Keys while the panel is active: 1 to 9 change the view, F flips to the
+  reference, M turns the marks on and off, and the arrow keys step through
+  the mattes. "Every 10" gives a quick look at a long shot.
   The panel needs the installed folder. The node works without it.
 
 
@@ -72,6 +75,17 @@ VIEWS
   Saturation   pushed up
   Difference   comp minus reference, with gain
   Format       resolution and bounding box
+  Mattes       one matte at a time: black and white, as a red overlay, or as
+               a grade through the matte
+
+
+MATTES
+
+  The panel shows a button for every matte in your comp or render. Click one
+  to see it. A scan reports a matte that is empty in every frame scanned,
+  values below 0 or above 1, and mattes that overlap.
+  Every extra layer counts as a matte, apart from common ones such as depth
+  and motion. If your render also holds CG passes, they are listed too.
 
 
 NEW PROBLEMS ONLY
@@ -109,6 +123,12 @@ KNOWN LIMITS
 
 CHANGES
 
+  v1.5  Mattes: see every matte in the render, grade through it, and scan
+        for empty mattes, values outside 0 to 1, and overlaps.
+        Wipe and Mark problem pixels are now in the panel too.
+        Fixes results marked OUT OF DATE when nothing had changed.
+        Fixes an error printed when Nuke closes.
+        Nodes already in your scripts have no Mattes view. Add a new one.
   v1.4.3  Adds an illustrated guide.
           The panel now scans in Nuke Indie. It used to stop at that
           licence's 10-node limit.
