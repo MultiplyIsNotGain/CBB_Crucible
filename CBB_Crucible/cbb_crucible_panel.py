@@ -914,9 +914,12 @@ def shut_down():
     """Close the panel and its timer before Nuke takes the interface apart."""
     global _window
     if _window is not None:
-        _window.stop = True
-        _window.watch.stop()
-        _window.close()
+        try:
+            _window.stop = True
+            _window.watch.stop()
+            _window.close()
+        except RuntimeError:
+            pass                        # Nuke got there first and has already removed the window
         _window = None
 
 
