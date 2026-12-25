@@ -18,6 +18,7 @@ except ImportError:
 FAIL, REVIEW, PASS, SKIP = "Fail", "Review", "Pass", "Skipped"
 VIEWS = ["Comp", "Grain", "Clamped", "Darks", "Brights", "Saturation", "Difference", "Format", "Mattes"]
 MATTES = len(VIEWS) - 1
+NO_WIPE = (VIEWS.index("Difference"), VIEWS.index("Format"), MATTES)
 LOOKS = ["Matte", "Overlay", "Grade"]
 COLOURS = {FAIL: ("#ff8a80", "#4a1f21"), REVIEW: ("#f0a030", "#3a2c16"),
            PASS: ("#5fd068", "#17301b"), SKIP: ("#a0a0a0", "#333333")}
@@ -329,6 +330,12 @@ QLabel[dim="true"] { color: #9a9a9a; }
 QPushButton { color: #e6e6e6; background: #2b2b2b; border: 1px solid #4a4a4a; border-radius: 6px; padding: 5px 10px; font-size: 13px; }
 QPushButton:hover { background: #363636; }
 QPushButton:checked { color: #7fd6d8; background: #17383a; border-color: #1f8a8c; }
+QPushButton:disabled { color: #6a6a6a; background: #282828; border-color: #383838; }
+QSlider::groove:horizontal { background: #1c1c1c; height: 6px; border-radius: 3px; }
+QSlider::sub-page:horizontal { background: #1f8a8c; border-radius: 3px; }
+QSlider::handle:horizontal { background: #e6e6e6; width: 14px; margin: -4px 0; border-radius: 7px; }
+QSlider::sub-page:horizontal:disabled { background: #383838; }
+QSlider::handle:horizontal:disabled { background: #555555; }
 QPushButton#scan { background: #1f8a8c; border-color: #1f8a8c; color: white; font-weight: bold; }
 QSpinBox { color: #e6e6e6; background: #1c1c1c; border: 1px solid #4a4a4a; border-radius: 4px; padding: 3px; }
 QProgressBar { background: #1c1c1c; border: none; border-radius: 3px; height: 6px; }
@@ -406,6 +413,35 @@ class Timeline(QtWidgets.QWidget):
         self.picked.emit(max(self.first, min(self.last, self.first + int(x / max(self.width(), 1) * n))))
 
 
+class WipeSlider(QtWidgets.QSlider):
+    """Goes straight to where you click, and leaves the arrow keys to the mattes."""
+
+    def __init__(self):
+        super(WipeSlider, self).__init__(QtCore.Qt.Horizontal)
+        self.setRange(0, 1000)
+        self.setFixedWidth(300)
+        self.setFocusPolicy(QtCore.Qt.NoFocus)
+
+    def jump(self, event):
+        x = event.position().x() if hasattr(event, "position") else event.x()
+        self.setValue(int(round(1000 * min(max((x - 7) / float(self.width() - 14), 0), 1))))
+
+    def mousePressEvent(self, event):
+        if event.button() == QtCore.Qt.LeftButton:
+            self.setSliderDown(True)
+            self.jump(event)
+
+    def mouseMoveEvent(self, event):
+        if self.isSliderDown():
+            self.jump(event)
+
+    def mouseReleaseEvent(self, event):
+        self.setSliderDown(False)
+
+    def wheelEvent(self, event):
+        event.ignore()
+
+
 class CruciblePanel(QtWidgets.QWidget):
 
     def __init__(self, parent=None):
@@ -436,6 +472,13 @@ class CruciblePanel(QtWidgets.QWidget):
         self.flip.setCheckable(True)
         self.flip.clicked.connect(lambda on: self.set_knob("tcShowRef", on))
         self.add_row(main, "Layout", [self.flip])
+        self.wipe = WipeSlider()
+        self.wipe.setToolTip("Reference on the left, comp on the right.")
+        self.wipe.valueChanged.connect(self.set_wipe)
+        self.wipe_off = QtWidgets.QPushButton("Off")
+        self.wipe_off.setToolTip("Back to all comp")
+        self.wipe_off.clicked.connect(lambda: self.wipe.setValue(0))
+        self.add_row(main, "Wipe", [self.wipe, self.wipe_off])
 
         self.start, self.end, self.step = QtWidgets.QSpinBox(), QtWidgets.QSpinBox(), QtWidgets.QSpinBox()
         for s in (self.start, self.end):
@@ -768,7 +811,7 @@ class CruciblePanel(QtWidgets.QWidget):
     def shown(n):
         look = n.knob("tcMatteLook")
         return (int(n["tcView"].getValue()), int(n["tcRef"].getValue()), bool(n["tcShowRef"].value()),
-                CruciblePanel.matte(n), int(look.getValue()) if look else 0)
+                CruciblePanel.matte(n), int(look.getValue()) if look else 0, float(n["tcWipe"].value()))
 
     def refresh(self):
         n = self.node(True)
@@ -780,6 +823,12 @@ class CruciblePanel(QtWidgets.QWidget):
         for i, b in enumerate(self.refs):
             b.setChecked(i == int(n["tcRef"].getValue()))
         self.flip.setChecked(bool(n["tcShowRef"].value()))
+        self.wipe.blockSignals(True)
+        self.wipe.setValue(int(round(1000 * n["tcWipe"].value())))
+        self.wipe.blockSignals(False)
+        works = int(n["tcView"].getValue()) not in NO_WIPE
+        self.wipe.setEnabled(works)
+        self.wipe_off.setEnabled(works and self.wipe.value() > 0)
         self.fill_strip(n)
         try:
             path = n.metadata("input/filename") or ""
@@ -792,6 +841,14 @@ class CruciblePanel(QtWidgets.QWidget):
         if n:
             n[knob].setValue(value)
         self.refresh()
+
+    def set_wipe(self, value):
+        n = self.node()
+        if n:
+            if n["tcShowRef"].value():
+                n["tcShowRef"].setValue(False)      # the full reference would hide the wipe
+            n["tcWipe"].setValue(value / 1000.0)
+            self.refresh()
 
     def set_view(self, i):
         n = self.node(True)
