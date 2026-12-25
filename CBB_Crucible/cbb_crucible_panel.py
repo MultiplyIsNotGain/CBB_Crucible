@@ -19,6 +19,7 @@ FAIL, REVIEW, PASS, SKIP = "Fail", "Review", "Pass", "Skipped"
 VIEWS = ["Comp", "Grain", "Clamped", "Darks", "Brights", "Saturation", "Difference", "Format", "Mattes"]
 MATTES = len(VIEWS) - 1
 NO_WIPE = (VIEWS.index("Difference"), VIEWS.index("Format"), MATTES)
+MARKED = (VIEWS.index("Grain"), VIEWS.index("Darks"), VIEWS.index("Brights"))
 LOOKS = ["Matte", "Overlay", "Grade"]
 COLOURS = {FAIL: ("#ff8a80", "#4a1f21"), REVIEW: ("#f0a030", "#3a2c16"),
            PASS: ("#5fd068", "#17301b"), SKIP: ("#a0a0a0", "#333333")}
@@ -471,7 +472,11 @@ class CruciblePanel(QtWidgets.QWidget):
         self.flip = QtWidgets.QPushButton("Flip to reference  F")
         self.flip.setCheckable(True)
         self.flip.clicked.connect(lambda on: self.set_knob("tcShowRef", on))
-        self.add_row(main, "Layout", [self.flip])
+        self.marks = QtWidgets.QPushButton("Mark problem pixels  M")
+        self.marks.setCheckable(True)
+        self.marks.setToolTip("The coloured tint in Grain, Darks and Brights. Turn it off to see the picture underneath.")
+        self.marks.clicked.connect(lambda on: self.set_knob("tcOverlay", on))
+        self.add_row(main, "Layout", [self.flip, self.marks])
         self.wipe = WipeSlider()
         self.wipe.setToolTip("Reference on the left, comp on the right.")
         self.wipe.valueChanged.connect(self.set_wipe)
@@ -548,6 +553,7 @@ class CruciblePanel(QtWidgets.QWidget):
         for i in range(len(VIEWS)):
             self.key(str(i + 1), lambda i=i: self.set_view(i))
         self.key("F", self.flip.click)
+        self.key("M", self.marks.click)
         self.key("Left", lambda: self.next_matte(-1))
         self.key("Right", lambda: self.next_matte(1))
         self.key("Up", lambda: self.next_look(-1))
@@ -811,7 +817,8 @@ class CruciblePanel(QtWidgets.QWidget):
     def shown(n):
         look = n.knob("tcMatteLook")
         return (int(n["tcView"].getValue()), int(n["tcRef"].getValue()), bool(n["tcShowRef"].value()),
-                CruciblePanel.matte(n), int(look.getValue()) if look else 0, float(n["tcWipe"].value()))
+                CruciblePanel.matte(n), int(look.getValue()) if look else 0, float(n["tcWipe"].value()),
+                bool(n["tcOverlay"].value()))
 
     def refresh(self):
         n = self.node(True)
@@ -823,6 +830,8 @@ class CruciblePanel(QtWidgets.QWidget):
         for i, b in enumerate(self.refs):
             b.setChecked(i == int(n["tcRef"].getValue()))
         self.flip.setChecked(bool(n["tcShowRef"].value()))
+        self.marks.setChecked(bool(n["tcOverlay"].value()))
+        self.marks.setEnabled(int(n["tcView"].getValue()) in MARKED)
         self.wipe.blockSignals(True)
         self.wipe.setValue(int(round(1000 * n["tcWipe"].value())))
         self.wipe.blockSignals(False)
