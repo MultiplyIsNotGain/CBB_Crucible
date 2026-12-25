@@ -8,7 +8,7 @@ Group {
  selected true
  addUserKnob {20 tcTab l "Crucible"}
  addUserKnob {22 tcScan l "Open QC panel" t "Scan the shot and list what passed and what failed." T "try:\n    import cbb_crucible\nexcept ImportError:\n    nuke.message(\"The QC panel needs the CBB_Crucible folder in your .nuke folder. See the README.\")\nelse:\n    cbb_crucible.open_panel(nuke.thisNode())\n" +STARTLINE}
- addUserKnob {4 tcView l "View" t "Which check to look at.\n\nComp: untouched.\nGrain: boosted up. Red tint is noisier than the reference, blue tint is cleaner.\nClamped: flat, clamped areas in red, at any brightness. Yellow means the reference is much brighter there. NaN and inf pixels in magenta.\nDarks: gamma up, with negative pixels and clipped shadows marked.\nBrights: exposed down, with very bright pixels marked.\nSaturation: pushed up.\nDifference: comp minus reference.\nFormat: resolution and bounding box." M {Comp Grain Clamped Darks Brights Saturation Difference Format}}
+ addUserKnob {4 tcView l "View" t "Which check to look at.\n\nComp: untouched.\nGrain: boosted up. Red tint is noisier than the reference, blue tint is cleaner.\nClamped: flat, clamped areas in red, at any brightness. Yellow means the reference is much brighter there. NaN and inf pixels in magenta.\nDarks: gamma up, with negative pixels and clipped shadows marked.\nBrights: exposed down, with very bright pixels marked.\nSaturation: pushed up.\nDifference: comp minus reference.\nFormat: resolution and bounding box.\nMattes: the CBB Mattes in the comp, one at a time." M {Comp Grain Clamped Darks Brights Saturation Difference Format Mattes}}
  tcView Comp
  addUserKnob {4 tcRef l "Compare to" t "Lineup: did we damage the plate?\nLast approved: did this version change only what it was meant to?" M {Lineup "Last approved"}}
  tcRef Lineup
@@ -76,6 +76,16 @@ Group {
  addUserKnob {7 tcDiffThresh l "Threshold" t "Changes smaller than this are ignored by Changed pixels only." R 0 0.05}
  tcDiffThresh 0.001
  addUserKnob {20 grpDiffEnd l endGroup n -1}
+ addUserKnob {26 grpMatteLine l "" +STARTLINE}
+ addUserKnob {20 grpMatte l "Mattes" n 1}
+ grpMatte 0
+ addUserKnob {41 tcMatte l "Matte" t "The matte shown in the Mattes view. The QC panel has a button for each one." T MatteTap.from0}
+ addUserKnob {4 tcMatteLook l "Show as" t "Matte: black and white.\nOverlay: a red tint over the comp.\nGrade: the comp with its exposure changed only through the matte, which shows up bad edges and gaps." M {Matte Overlay Grade}}
+ tcMatteLook Grade
+ addUserKnob {7 tcMatteStops l "Grade by" t "In stops." R -4 4}
+ tcMatteStops 1.5
+ addUserKnob {2 tcShow l "Show folder" t "The folder chosen in CBB_MatteSupervisor. Leave it empty to use the one the CBB Mattes nodes in this comp point at. Set it when you check a finished render."}
+ addUserKnob {20 grpMatteEnd l endGroup n -1}
  addUserKnob {26 grpUtilLine l "" +STARTLINE}
  addUserKnob {20 grpUtil l "Utilities" n 1}
  grpUtil 0
@@ -87,7 +97,7 @@ Group {
  tcFarm true
  addUserKnob {20 grpUtilEnd l endGroup n -1}
  addUserKnob {26 tcDiv2 l "" +STARTLINE}
- addUserKnob {26 tcCredit l "" +STARTLINE T "<b>CBB</b> Crucible v1.4.3   Mark Gordon"}
+ addUserKnob {26 tcCredit l "" +STARTLINE T "<b>CBB</b> Crucible v1.5 test   Mark Gordon"}
 }
  BackdropNode {
   inputs 0
@@ -2501,11 +2511,41 @@ push $NReport
   ypos 755
  }
 set NDot103 [stack 0]
+push $NC_In
+ Dot {
+  label "  COMP, all layers"
+  note_font_size 14
+  hide_input true
+  name From_C_In_Mattes
+  xpos 14655
+  ypos 627
+ }
+set NMatteIn [stack 0]
+push $NMatteIn
+push $NMatteIn
+ Copy {
+  inputs 2
+  from0 none
+  to0 rgba.alpha
+  name MatteTap
+  xpos 14621
+  ypos 688
+ }
+ Expression {
+  expr0 "parent.tcMatteLook == 0 ? a : parent.tcMatteLook == 1 ? r * (1 - a * 0.6) + a * 0.6 : r * (1 + a * (pow(2, parent.tcMatteStops) - 1))"
+  expr1 "parent.tcMatteLook == 0 ? a : parent.tcMatteLook == 1 ? g * (1 - a * 0.6) : g * (1 + a * (pow(2, parent.tcMatteStops) - 1))"
+  expr2 "parent.tcMatteLook == 0 ? a : parent.tcMatteLook == 1 ? b * (1 - a * 0.6) : b * (1 + a * (pow(2, parent.tcMatteStops) - 1))"
+  name MatteLook
+  xpos 14621
+  ypos 752
+ }
+set NMatteLook [stack 0]
+push $NMatteLook
 push $NDot103
 push $NDot102
 push $NWipe
  Switch {
-  inputs 3
+  inputs 4
   which {{"parent.tcView < 6 ? 0 : parent.tcView - 5"}}
   name Mode
   xpos 13666
@@ -3230,4 +3270,23 @@ push $NR_NegDepth
   ypos 624
  }
 set NScanDepthR [stack 0]
+push $NMatteIn
+ Expression {
+  expr0 0
+  expr1 0
+  expr2 0
+  channel3 alpha
+  expr3 0
+  name MatteTest
+  xpos 14821
+  ypos 688
+ }
+ CurveTool {
+  operation "Avg Intensities"
+  channels rgba
+  ROI {0 0 {width} {height}}
+  name ScanMattes
+  xpos 14821
+  ypos 752
+ }
 end_group

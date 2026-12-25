@@ -8,6 +8,7 @@ them into Pass, Review or Fail.
 import os
 import time
 import nuke
+import cbb_crucible_mattes as mattes
 
 try:
     from PySide6 import QtCore, QtGui, QtWidgets
@@ -15,7 +16,9 @@ except ImportError:
     from PySide2 import QtCore, QtGui, QtWidgets
 
 FAIL, REVIEW, PASS, SKIP = "Fail", "Review", "Pass", "Skipped"
-VIEWS = ["Comp", "Grain", "Clamped", "Darks", "Brights", "Saturation", "Difference", "Format"]
+VIEWS = ["Comp", "Grain", "Clamped", "Darks", "Brights", "Saturation", "Difference", "Format", "Mattes"]
+MATTES = len(VIEWS) - 1
+LOOKS = ["Matte", "Overlay", "Grade"]
 COLOURS = {FAIL: ("#ff8a80", "#4a1f21"), REVIEW: ("#f0a030", "#3a2c16"),
            PASS: ("#5fd068", "#17301b"), SKIP: ("#a0a0a0", "#333333")}
 
@@ -97,7 +100,7 @@ def is_crucible(node):
     return node is not None and all(k in node.knobs() for k in ("tcView", "tcRef", "tcScan"))
 
 
-def scan_frame(node, frame):
+def scan_frame(node, frame, matte_list=()):
     """Measure one frame. Returns a dict of fractions, or {'error': text}."""
     row = {"frame": frame}
     path = path_of(node)
@@ -126,6 +129,10 @@ def scan_frame(node, frame):
         row["size"] = (int(read(info + ".cw", frame)), int(read(info + ".ch", frame)))
         row["refsize"] = (int(read(ref + ".rw", frame)), int(read(ref + ".rh", frame)))
         row["hasref"] = bool(read(info + ".hasRef", frame))
+        if matte_list:
+            row["mattes"] = mattes.scan(path, matte_list, frame)
+        elif matte_list is not None:
+            row["mattes"] = {"used": {}, "bad": {}, "over": 0.0}
     except RuntimeError as err:
         if "cancel" in str(err).lower() or "abort" in str(err).lower():
             raise
@@ -205,14 +212,14 @@ def judge_negatives(good):
     return w[1], text, [f[0] for f in hits], w[0]
 
 
-def judge(rows, new_only=True, allow_bbox=0, step=1):
+def judge(rows, new_only=True, allow_bbox=0, step=1, found=None):
     """Turn measured frames into a list of results, worst first."""
     good = [r for r in rows if "error" not in r]
     bad = [r for r in rows if "error" in r]
     res = []
 
-    def add(state, text, view, frames=(), worst=None):
-        res.append({"state": state, "text": text, "view": view, "frames": list(frames), "worst": worst})
+    def add(state, text, view, frames=(), worst=None, matte=None):
+        res.append({"state": state, "text": text, "view": view, "frames": list(frames), "worst": worst, "matte": matte})
 
     if bad:
         add(FAIL, "Frames that could not be read: %d" % len(bad), 0, [r["frame"] for r in bad], bad[0]["frame"])
@@ -295,6 +302,8 @@ def judge(rows, new_only=True, allow_bbox=0, step=1):
                 add(REVIEW, "Repeated frames: %d" % len(rep), 0, [r["frame"] for r in rep], rep[0]["frame"])
             else:
                 add(PASS, "No repeated frames", 0)
+    if found:
+        mattes.judge(good, found[0], found[1], found[2], add, (FAIL, REVIEW, PASS, SKIP), MATTES, percent)
     order = [FAIL, REVIEW, PASS, SKIP]
     return sorted(res, key=lambda r: order.index(r["state"]))
 
@@ -423,7 +432,8 @@ class CruciblePanel(QtWidgets.QWidget):
         main.addLayout(top)
 
         self.refs = self.buttons(main, "Compare to", ["Lineup", "Last approved"], self.set_ref)
-        self.views = self.buttons(main, "View", VIEWS, self.set_view, 4, True)
+        self.views = self.buttons(main, "View", VIEWS, self.set_view, 5, True)
+        self.make_strip(main)
         self.flip = QtWidgets.QPushButton("Flip to reference  F")
         self.flip.setCheckable(True)
         self.flip.clicked.connect(lambda on: self.set_knob("tcShowRef", on))
@@ -488,7 +498,7 @@ class CruciblePanel(QtWidgets.QWidget):
         self.time.hide()
         main.addWidget(self.time)
         foot = QtWidgets.QHBoxLayout()
-        foot.addWidget(self.dim("CBB Crucible v1.4.3"))
+        foot.addWidget(self.dim("CBB Crucible v1.5 test"))
         foot.addStretch(1)
         copy = QtWidgets.QPushButton("Copy report")
         copy.clicked.connect(self.copy)
@@ -497,6 +507,10 @@ class CruciblePanel(QtWidgets.QWidget):
         for i in range(len(VIEWS)):
             self.key(str(i + 1), lambda i=i: self.set_view(i))
         self.key("F", self.flip.click)
+        self.key("Left", lambda: self.next_matte(-1))
+        self.key("Right", lambda: self.next_matte(1))
+        self.key("Up", lambda: self.next_look(-1))
+        self.key("Down", lambda: self.next_look(1))
         self.last, self.outdated, self.pending, self.auto_range = None, False, False, None
         self.watch = QtCore.QTimer(self)
         self.watch.setInterval(700)
@@ -541,6 +555,106 @@ class CruciblePanel(QtWidgets.QWidget):
         row.addStretch(1)
         main.addLayout(row)
         return out
+
+    # mattes
+    def make_strip(self, main):
+        self.strip = QtWidgets.QWidget()
+        box = QtWidgets.QVBoxLayout(self.strip)
+        box.setContentsMargins(0, 0, 0, 0)
+        box.setSpacing(10)
+        row = QtWidgets.QHBoxLayout()
+        name = self.dim("Mattes")
+        name.setFixedWidth(82)
+        row.addWidget(name, 0, QtCore.Qt.AlignTop)
+        self.matte_grid = QtWidgets.QGridLayout()
+        self.matte_grid.setSpacing(6)
+        row.addLayout(self.matte_grid)
+        row.addStretch(1)
+        box.addLayout(row)
+        self.looks = self.buttons(box, "Show as", LOOKS, self.set_look)
+        self.folder = QtWidgets.QPushButton("Choose show folder")
+        self.folder.setToolTip("Only needed for a finished render. A comp made with CBB Mattes finds its own.")
+        self.folder.clicked.connect(self.choose_show)
+        self.add_row(box, "Show list", [self.folder])
+        self.matte_buttons, self.found, self.asked = [], ([], [], None), None
+        self.strip.hide()
+        main.addWidget(self.strip)
+
+    def look_for_mattes(self, n):
+        """Which mattes reach this node, and what the show's list says about them."""
+        path = path_of(n)
+        if not exists(path + ".ScanMattes"):
+            return [], [], None
+        show = n["tcShow"].value() or mattes.find_show(path)
+        source = n.input(0) if exists(path + ".input0") else None
+        # Indie stops handing out nodes after 10. The Crucible node itself still knows its layers.
+        channels = source.channels() if source else n.channels() if exists(path + ".input0") else []
+        listed = mattes.load_list(show) if show else None
+        return mattes.find_mattes(channels, listed) + (listed,)
+
+    def fill_strip(self, n):
+        found = self.look_for_mattes(n)
+        if found != self.asked:
+            self.found = self.asked = found
+            for b in self.matte_buttons:
+                b.setParent(None)
+                b.deleteLater()
+            self.matte_buttons = []
+            for i, (channel, name) in enumerate(found[0] + found[1]):
+                b = QtWidgets.QPushButton(name)
+                b.setCheckable(True)
+                b.channel = channel
+                b.setToolTip(channel + ("" if i < len(found[0]) else ", not on the show's list"))
+                b.clicked.connect(lambda _=False, c=channel: self.set_matte(c))
+                self.matte_grid.addWidget(b, i // 6, i % 6)
+                self.matte_buttons.append(b)
+            self.strip.setVisible(bool(self.matte_buttons))
+            listed = found[2]
+            self.folder.setText("Choose show folder" if listed is None else "%d mattes on the list" % len(listed))
+        now = self.matte(n)
+        for b in self.matte_buttons:
+            b.setChecked(b.channel == now and int(n["tcView"].getValue()) == MATTES)
+        for i, b in enumerate(self.looks):
+            b.setChecked(self.matte_buttons != [] and i == int(n["tcMatteLook"].getValue()))
+
+    @staticmethod
+    def matte(n):
+        path = path_of(n) + ".MatteTap.from0"
+        return nuke.tcl("value " + path) if exists(path) else ""
+
+    def set_matte(self, channel):
+        n = self.node()
+        if n:
+            nuke.tcl("knob %s.MatteTap.from0 %s" % (path_of(n), channel))
+            self.set_knob("tcView", MATTES)
+
+    def set_look(self, i):
+        self.set_knob("tcMatteLook", i)
+        self.set_view(MATTES)
+
+    def next_matte(self, by):
+        n = self.node()
+        names = [b.channel for b in self.matte_buttons]
+        if n and names:
+            now = self.matte(n)
+            self.set_matte(names[(names.index(now) + by) % len(names)] if now in names else names[0])
+
+    def next_look(self, by):
+        n = self.node()
+        if n and self.matte_buttons:
+            self.set_look((int(n["tcMatteLook"].getValue()) + by) % len(LOOKS))
+
+    def choose_show(self):
+        n = self.node()
+        if not n:
+            return
+        folder = QtWidgets.QFileDialog.getExistingDirectory(self, "Choose the show folder", n["tcShow"].value() or "")
+        if not folder:
+            return
+        if mattes.load_list(folder) is None:
+            self.say("There is no published matte list in that folder.")
+            return
+        self.set_knob("tcShow", folder.replace("\\", "/"))
 
     # talking to the node
     def node(self, quiet=False):
@@ -645,6 +759,8 @@ class CruciblePanel(QtWidgets.QWidget):
         if now[1] != old[1]:
             self.set_range(n)
             self.refresh()
+        elif now[2] != old[2]:
+            self.fill_strip(n)          # a matte may have been added or removed upstream
         if self.live.isChecked():
             # wait until things hold still for one tick, so dragging a slider doesn't queue scans
             if changed or moved:
@@ -666,7 +782,9 @@ class CruciblePanel(QtWidgets.QWidget):
 
     @staticmethod
     def shown(n):
-        return int(n["tcView"].getValue()), int(n["tcRef"].getValue()), bool(n["tcShowRef"].value())
+        look = n.knob("tcMatteLook")
+        return (int(n["tcView"].getValue()), int(n["tcRef"].getValue()), bool(n["tcShowRef"].value()),
+                CruciblePanel.matte(n), int(look.getValue()) if look else 0)
 
     def refresh(self):
         n = self.node(True)
@@ -678,6 +796,7 @@ class CruciblePanel(QtWidgets.QWidget):
         for i, b in enumerate(self.refs):
             b.setChecked(i == int(n["tcRef"].getValue()))
         self.flip.setChecked(bool(n["tcShowRef"].value()))
+        self.fill_strip(n)
         try:
             path = n.metadata("input/filename") or ""
         except Exception:
@@ -691,6 +810,12 @@ class CruciblePanel(QtWidgets.QWidget):
         self.refresh()
 
     def set_view(self, i):
+        n = self.node(True)
+        if i == MATTES and n and self.matte(n) not in [b.channel for b in self.matte_buttons]:
+            if self.matte_buttons:
+                return self.set_matte(self.matte_buttons[0].channel)
+            self.say("No mattes in this comp. If there should be, check that the Read or the Merges keep all channels.")
+            return
         self.set_knob("tcView", i)
 
     def set_ref(self, i):
@@ -698,7 +823,10 @@ class CruciblePanel(QtWidgets.QWidget):
         self.check_changes()
 
     def go_to(self, result):
-        self.set_view(result["view"])
+        if result.get("matte"):
+            self.set_matte(result["matte"])
+        else:
+            self.set_view(result["view"])
         if result["worst"] is not None:
             nuke.frame(result["worst"])
 
@@ -725,6 +853,8 @@ class CruciblePanel(QtWidgets.QWidget):
         self.bar.setValue(0)
         self.bar.show()
         self.say("")
+        self.fill_strip(n)
+        found = self.found
         rows, stale = [], ""
         try:
             for i, f in enumerate(frames):
@@ -732,7 +862,7 @@ class CruciblePanel(QtWidgets.QWidget):
                 QtWidgets.QApplication.processEvents()
                 if self.stop:
                     break
-                rows.append(scan_frame(n, f))
+                rows.append(scan_frame(n, f, found[0] if found[0] or found[1] else None))
                 self.bar.setValue(i + 1)
         except RuntimeError:
             self.stop = True
@@ -754,7 +884,7 @@ class CruciblePanel(QtWidgets.QWidget):
                 self.say("Nuke did not return a new measurement (%s). Press Reset and scan again." % stale)
             return
         new_only = bool(n["tcNew"].value())
-        self.results = judge(rows, new_only, n["tcBBoxAllow"].value(), step)
+        self.results = judge(rows, new_only, n["tcBBoxAllow"].value(), step, found)
         self.show_results(self.results, rows[0]["frame"], rows[-1]["frame"], step)
         self.sum.setText(summary(self.results))
         notes = []

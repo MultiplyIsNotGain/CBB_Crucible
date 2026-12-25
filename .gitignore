@@ -1,3 +1,4 @@
 release/
 vendor/
 __pycache__/
+demo/
