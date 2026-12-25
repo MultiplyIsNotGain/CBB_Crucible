@@ -873,7 +873,7 @@ class CruciblePanel(QtWidgets.QWidget):
             self.scan_btn.setText("Scan shot")
             self.one_btn.setEnabled(True)
             self.bar.hide()
-        self.last = (nuke.frame(),) + fingerprint(n)
+        self.last = None        # Nuke still describes the last frame scanned here, so compare from the next tick
         self.outdated = self.pending = False
         if not rows:
             self.results = []
