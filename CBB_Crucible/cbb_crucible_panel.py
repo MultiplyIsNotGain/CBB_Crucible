@@ -572,6 +572,11 @@ class CruciblePanel(QtWidgets.QWidget):
         row.addStretch(1)
         box.addLayout(row)
         self.looks = self.buttons(box, "Show as", LOOKS, self.set_look)
+        self.hint = self.dim("Arrow keys: \u2190 \u2192 change the matte, \u2191 \u2193 change how it's shown")
+        self.hint.setStyleSheet("font-size:11px;")
+        self.hint.setContentsMargins(92, 0, 0, 0)
+        self.hint.hide()
+        box.addWidget(self.hint)
         self.folder = QtWidgets.QPushButton("Choose show folder")
         self.folder.setToolTip("Only needed for a finished render. A comp made with CBB Mattes finds its own.")
         self.folder.clicked.connect(self.choose_show)
@@ -612,6 +617,7 @@ class CruciblePanel(QtWidgets.QWidget):
             listed = found[2]
             self.folder.setText("Choose show folder" if listed is None else "%d mattes on the list" % len(listed))
         now = self.matte(n)
+        self.hint.setVisible(int(n["tcView"].getValue()) == MATTES)
         for b in self.matte_buttons:
             b.setChecked(b.channel == now and int(n["tcView"].getValue()) == MATTES)
         for i, b in enumerate(self.looks):
